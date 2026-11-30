@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { pitchId } from '@/theory'
-import type { ExerciseFilters, NoteInput } from '../index'
+import { type ExerciseFilters, type NoteInput, BASE_FILTERS } from '../index'
 import { type NoteTask, notesExercise } from './notesExercise'
 
 // Explicit base so the tests do not change when the user-facing defaults change.
 const BASE: ExerciseFilters = {
+  ...BASE_FILTERS,
   keys: { kind: 'maxAccidentals', max: 0 },
   clef: 'treble',
   range: { kind: 'ledger', ledgerLines: 1 },
@@ -18,7 +19,7 @@ const ids = (tasks: NoteTask[]) => tasks.map((t) => t.id)
 
 describe('notes exercise – generation', () => {
   it('defaults to up to 2 accidentals, both clefs, both prompt kinds, 2 ledger lines, random', () => {
-    expect(notesExercise.defaultFilters).toEqual({
+    expect(notesExercise.defaultFilters).toMatchObject({
       keys: { kind: 'maxAccidentals', max: 2 },
       clef: 'both',
       range: { kind: 'ledger', ledgerLines: 2 },

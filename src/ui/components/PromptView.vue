@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Prompt } from '@/exercises'
-import { pitchClassName } from '@/theory'
+import { intervalName, inversionName, keyName, pitchClassName } from '@/theory'
 import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 import StaffDisplay from './StaffDisplay.vue'
@@ -11,10 +11,31 @@ const { settings } = useSettingsStore()
 
 const staffNotes = computed(() => {
   if (props.prompt.kind !== 'staff') return []
-  const label = settings.showNoteNames
-    ? props.prompt.pitches.map((p) => pitchClassName(p, settings.naming)).join(' ')
-    : undefined
-  return [{ pitches: props.prompt.pitches, label }]
+  return props.prompt.chords.map((pitches) => ({
+    pitches,
+    label: settings.showNoteNames ? pitches.map((p) => pitchClassName(p, settings.naming)).join(' ') : undefined,
+  }))
+})
+
+/** Text prompts: a big main line and a smaller hint below. */
+const text = computed<{ main: string; sub?: string } | null>(() => {
+  const p = props.prompt
+  const naming = settings.naming
+  switch (p.kind) {
+    case 'noteName':
+      return { main: pitchClassName(p.pitchClass, naming) }
+    case 'scaleName':
+      return { main: keyName(p.key, naming), sub: 'Tonleiter, eine Oktave aufwärts' }
+    case 'chordName':
+      return { main: keyName({ tonic: p.root, mode: p.quality }, naming), sub: inversionName(p.inversion) }
+    case 'intervalName':
+      return {
+        main: intervalName(p.interval),
+        sub: `${p.direction === 'up' ? 'aufwärts' : 'abwärts'} von ${pitchClassName(p.start, naming)}`,
+      }
+    default:
+      return null
+  }
 })
 </script>
 
@@ -27,8 +48,15 @@ const staffNotes = computed(() => {
       :notes="staffNotes"
       :status="status"
     />
-    <div v-else-if="prompt.kind === 'noteName'" class="text-prompt">
-      {{ pitchClassName(prompt.pitchClass, settings.naming) }}
+    <div v-else-if="prompt.kind === 'keySignature'" class="signature">
+      <div class="signature-staff">
+        <StaffDisplay :clef="prompt.clef" :key-signature="prompt.key" :notes="[]" />
+      </div>
+      <div class="text-prompt">{{ prompt.key.mode === 'major' ? 'Dur' : 'Moll' }}</div>
+    </div>
+    <div v-else-if="text" class="text">
+      <div class="text-prompt">{{ text.main }}</div>
+      <div v-if="text.sub" class="sub">{{ text.sub }}</div>
     </div>
   </div>
 </template>
@@ -48,9 +76,30 @@ const staffNotes = computed(() => {
 .prompt.error {
   background: var(--error-bg);
 }
+.text {
+  text-align: center;
+}
 .text-prompt {
-  font-size: clamp(4rem, 14vh, 9rem);
+  font-size: clamp(3.5rem, 12vh, 8rem);
   font-weight: 600;
+  line-height: 1.1;
+}
+.sub {
+  font-size: clamp(1.4rem, 4vh, 2.4rem);
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+.signature {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+}
+.signature-staff {
+  height: 100%;
+  width: 40%;
 }
 .success .text-prompt {
   color: var(--success);

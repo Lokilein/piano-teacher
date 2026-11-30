@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exerciseFor, notesExercise, type NoteInput } from '@/exercises'
+import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { midiOf } from '@/theory'
 import { PracticeSession, SUCCESS_FEEDBACK_MS } from './practiceSession'
@@ -9,6 +9,7 @@ function setup() {
   const scheduled: { run: () => void; at: number }[] = []
   const recorded: AttemptRecord[] = []
   const tasks = notesExercise.generate({
+    ...BASE_FILTERS,
     keys: { kind: 'single', keyId: 'C:major' },
     clef: 'treble',
     range: { kind: 'ledger', ledgerLines: 1 },
@@ -96,5 +97,33 @@ describe('PracticeSession', () => {
     session.skipInvalid()
     expect(session.snapshot.phase).toBe('solution')
     expect(recorded).toHaveLength(0)
+  })
+})
+
+describe('PracticeSession with scales', () => {
+  it('times only the successful run after a wrong note and reports progress', async () => {
+    const { scalesExercise } = await import('@/exercises')
+    let now = 0
+    const recorded: AttemptRecord[] = []
+    const tasks = scalesExercise.generate({ ...BASE_FILTERS, keys: { kind: 'single', keyId: 'C:major' }, modes: ['major'] })
+    const session = new PracticeSession({
+      tasks,
+      exerciseFor: (task) => exerciseFor(task.category),
+      selection: 'random',
+      history: [],
+      record: (a) => void recorded.push(a),
+      now: () => now,
+      schedule: () => {},
+      random: Math.random,
+    })
+    const press = (midi: number, time: number) => session.handleInput({ type: 'on', midi, time, held: new Set([midi]) })
+
+    press(60, 1000)
+    press(62, 1500)
+    expect(session.snapshot.progress).toEqual({ done: 2, total: 8 })
+    press(63, 2000) // wrong: restart, clock restarts here
+    expect(session.snapshot.progress).toEqual({ done: 0, total: 8 })
+    ;[60, 62, 64, 65, 67, 69, 71, 72].forEach((midi, i) => press(midi, 3000 + i * 100))
+    expect(recorded[0]).toMatchObject({ taskId: 'scale:C:major', errors: 1, timeMs: 3700 - 2000 })
   })
 })

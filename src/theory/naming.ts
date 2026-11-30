@@ -1,3 +1,5 @@
+import type { ChordQuality, Inversion } from './chords'
+import type { IntervalName } from './intervals'
 import type { Key } from './keys'
 import type { Pitch, PitchClass } from './pitch'
 
@@ -40,4 +42,33 @@ export function keyName(key: Key, system: NamingSystem): string {
 /** "E–G–C" – used for solutions. */
 export function joinNames(pitches: PitchClass[], system: NamingSystem): string {
   return pitches.map((p) => pitchClassName(p, system)).join('–')
+}
+
+const INTERVAL_NAMES_DE: Record<IntervalName, string> = {
+  m2: 'kleine Sekunde',
+  M2: 'große Sekunde',
+  m3: 'kleine Terz',
+  M3: 'große Terz',
+  P4: 'reine Quarte',
+  TT: 'Tritonus',
+  P5: 'reine Quinte',
+  m6: 'kleine Sexte',
+  M6: 'große Sexte',
+  m7: 'kleine Septime',
+  M7: 'große Septime',
+  P8: 'reine Oktave',
+}
+
+/** The UI is German; only the note names follow the chosen naming system. */
+export function intervalName(name: IntervalName): string {
+  return INTERVAL_NAMES_DE[name]
+}
+
+export function inversionName(inversion: Inversion): string {
+  return inversion === 0 ? 'Grundstellung' : `${inversion}. Umkehrung`
+}
+
+/** "D-Dur, 1. Umkehrung" / "fis-Moll, Grundstellung". */
+export function chordName(root: PitchClass, quality: ChordQuality, inversion: Inversion, system: NamingSystem): string {
+  return `${keyName({ tonic: root, mode: quality }, system)}, ${inversionName(inversion)}`
 }

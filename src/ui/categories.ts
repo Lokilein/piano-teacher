@@ -1,21 +1,25 @@
 import type { Category } from '@/exercises'
 
-export const CATEGORY_LABELS: Record<Category, string> = {
+/** A practice page is one category or the mix of several. */
+export type PracticeMode = Category | 'mix'
+
+export const CATEGORY_LABELS: Record<PracticeMode, string> = {
   notes: 'Tasten',
   scales: 'Tonleitern',
   chords: 'Akkorde und Umkehrungen',
   intervals: 'Intervalle',
+  mix: 'Mix',
 }
 
 export interface CategoryTile {
-  category: Category
+  mode: PracticeMode
   description: string
-  available: boolean
 }
 
 export const CATEGORY_TILES: CategoryTile[] = [
-  { category: 'notes', description: 'Einzelne Noten im Schlüssel oder als Name finden', available: true },
-  { category: 'scales', description: 'Dur und natürliches Moll, eine Oktave aufwärts', available: false },
-  { category: 'chords', description: 'Dur- und Moll-Dreiklänge mit Umkehrungen', available: false },
-  { category: 'intervals', description: 'Von der Sekunde bis zur Oktave', available: false },
+  { mode: 'notes', description: 'Einzelne Noten im Schlüssel oder als Name finden' },
+  { mode: 'scales', description: 'Dur und natürliches Moll, eine Oktave aufwärts' },
+  { mode: 'chords', description: 'Dur- und Moll-Dreiklänge mit Umkehrungen' },
+  { mode: 'intervals', description: 'Von der Sekunde bis zur Oktave, nacheinander oder zusammen' },
+  { mode: 'mix', description: 'Zufällige Mischung aus den gewählten Kategorien' },
 ]

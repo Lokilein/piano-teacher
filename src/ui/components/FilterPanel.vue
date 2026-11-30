@@ -1,36 +1,86 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Category, ClefFilter, ExerciseFilters, PromptFilter, SelectionMode } from '@/exercises'
+import type { Category, ClefFilter, DirectionFilter, ExerciseFilters, PlayMode, PromptFilter, SelectionMode } from '@/exercises'
 import type { PresetRecord } from '@/storage'
-import { ALL_KEYS, type Mode, HIGHEST_PIANO_KEY, LOWEST_PIANO_KEY, keyId, keyName, signatureFifths } from '@/theory'
+import {
+  ALL_KEYS,
+  type Mode,
+  HIGHEST_PIANO_KEY,
+  INTERVAL_NAMES,
+  INVERSIONS,
+  LOWEST_PIANO_KEY,
+  intervalName,
+  inversionName,
+  keyId,
+  keyName,
+  signatureFifths,
+} from '@/theory'
 import { storage } from '../services'
 import { useSettingsStore } from '../stores/settings'
 import { plainCopy } from '../plainCopy'
 import {
   CLEF_LABELS,
+  DIRECTION_LABELS,
+  MODE_LABELS,
+  PLAY_MODE_LABELS,
   PROMPT_LABELS,
   SELECTION_LABELS,
+  intervalsSummary,
+  inversionsSummary,
   keyLabel,
   keysSummary,
+  modesSummary,
   rangeSummary,
 } from '../filterSummary'
 import ChoiceChips from './ChoiceChips.vue'
 import FilterSection from './FilterSection.vue'
+import MultiChips from './MultiChips.vue'
 
 const props = defineProps<{ category: Category; defaults: ExerciseFilters }>()
 const filters = defineModel<ExerciseFilters>({ required: true })
 const { settings } = useSettingsStore()
 
-type SectionId = 'keys' | 'prompt' | 'clef' | 'range' | 'selection' | 'presets'
+type SectionId =
+  | 'keys'
+  | 'modes'
+  | 'inversions'
+  | 'intervals'
+  | 'direction'
+  | 'playMode'
+  | 'diatonic'
+  | 'prompt'
+  | 'clef'
+  | 'range'
+  | 'selection'
+  | 'presets'
+
+/** Which filters apply to which category, in display order. */
+const SECTIONS: Record<Category, SectionId[]> = {
+  notes: ['keys', 'prompt', 'clef', 'range', 'selection', 'presets'],
+  scales: ['keys', 'modes', 'prompt', 'clef', 'selection', 'presets'],
+  chords: ['keys', 'modes', 'inversions', 'prompt', 'clef', 'range', 'selection', 'presets'],
+  intervals: ['keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'clef', 'range', 'selection', 'presets'],
+}
+
 /** Only one row is open at a time, so the list stays short. */
 const openSection = ref<SectionId | null>(null)
 const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
+const usesStaff = computed(() => filters.value.prompt !== 'name')
+const shows = (id: SectionId) => {
+  if (!SECTIONS[props.category].includes(id)) return false
+  return id === 'clef' || id === 'range' ? usesStaff.value : true
+}
 
 const options = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
 const clefOptions = options<ClefFilter>(CLEF_LABELS)
-const promptOptions = options<PromptFilter>(PROMPT_LABELS)
+const promptOptions = computed(() => options<PromptFilter>(PROMPT_LABELS[props.category]))
 const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
+const modeOptions = options<Mode>(MODE_LABELS)
+const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
+const playModeOptions = options<PlayMode>(PLAY_MODE_LABELS)
+const inversionOptions = INVERSIONS.map((value) => ({ value, label: inversionName(value) }))
+const intervalOptions = INTERVAL_NAMES.map((value) => ({ value, label: intervalName(value) }))
 
 const keyMode = computed({
   get: () => filters.value.keys.kind,
@@ -61,8 +111,6 @@ const pianoKeys = computed(() => {
   for (let midi = LOWEST_PIANO_KEY; midi <= HIGHEST_PIANO_KEY; midi++) keys.push({ midi, label: keyLabel(midi, settings.naming) })
   return keys
 })
-
-const usesStaff = computed(() => filters.value.prompt !== 'name')
 
 // Presets
 const presets = ref<PresetRecord[]>([])
@@ -103,7 +151,14 @@ onMounted(loadPresets)
 
 <template>
   <div class="filters">
-    <FilterSection title="Tonarten" :summary="keysSummary(filters, settings.naming)" :open="openSection === 'keys'" @toggle="toggle('keys')">
+    <FilterSection
+      v-if="shows('keys')"
+      title="Tonarten"
+      :summary="keysSummary(filters, settings.naming)"
+      :open="openSection === 'keys'"
+      @toggle="toggle('keys')"
+    >
+      <span v-if="category === 'chords'" class="hint">Geübt wird der Dreiklang auf dem Grundton jeder Tonart.</span>
       <ChoiceChips
         v-model="keyMode"
         :options="[
@@ -123,12 +178,85 @@ onMounted(loadPresets)
       </template>
     </FilterSection>
 
-    <FilterSection title="Abfrageart" :summary="PROMPT_LABELS[filters.prompt]" :open="openSection === 'prompt'" @toggle="toggle('prompt')">
+    <FilterSection
+      v-if="shows('modes')"
+      title="Tongeschlecht"
+      :summary="modesSummary(filters.modes)"
+      :open="openSection === 'modes'"
+      @toggle="toggle('modes')"
+    >
+      <MultiChips v-model="filters.modes" :options="modeOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('inversions')"
+      title="Umkehrungen"
+      :summary="inversionsSummary(filters.inversions)"
+      :open="openSection === 'inversions'"
+      @toggle="toggle('inversions')"
+    >
+      <MultiChips v-model="filters.inversions" :options="inversionOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('intervals')"
+      title="Intervalle"
+      :summary="intervalsSummary(filters.intervals)"
+      :open="openSection === 'intervals'"
+      @toggle="toggle('intervals')"
+    >
+      <MultiChips v-model="filters.intervals" :options="intervalOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('direction')"
+      title="Richtung"
+      :summary="DIRECTION_LABELS[filters.direction]"
+      :open="openSection === 'direction'"
+      @toggle="toggle('direction')"
+    >
+      <ChoiceChips v-model="filters.direction" :options="directionOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('playMode')"
+      title="Spielweise"
+      :summary="PLAY_MODE_LABELS[filters.playMode]"
+      :open="openSection === 'playMode'"
+      @toggle="toggle('playMode')"
+    >
+      <ChoiceChips v-model="filters.playMode" :options="playModeOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('diatonic')"
+      title="Leitereigen"
+      :summary="filters.diatonicOnly ? 'Nur leitereigene' : 'Alle'"
+      :open="openSection === 'diatonic'"
+      @toggle="toggle('diatonic')"
+    >
+      <ChoiceChips
+        v-model="filters.diatonicOnly"
+        :options="[
+          { value: false, label: 'Alle Intervalle' },
+          { value: true, label: 'Nur leitereigene' },
+        ]"
+      />
+      <span class="hint">Leitereigen: Beide Töne gehören zur Tonart.</span>
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('prompt')"
+      title="Abfrageart"
+      :summary="PROMPT_LABELS[category][filters.prompt]"
+      :open="openSection === 'prompt'"
+      @toggle="toggle('prompt')"
+    >
       <ChoiceChips v-model="filters.prompt" :options="promptOptions" />
     </FilterSection>
 
     <FilterSection
-      v-if="usesStaff"
+      v-if="shows('clef')"
       title="Schlüssel"
       :summary="CLEF_LABELS[filters.clef]"
       :open="openSection === 'clef'"
@@ -138,7 +266,7 @@ onMounted(loadPresets)
     </FilterSection>
 
     <FilterSection
-      v-if="usesStaff"
+      v-if="shows('range')"
       title="Tonumfang"
       :summary="rangeSummary(filters, settings.naming)"
       :open="openSection === 'range'"
@@ -166,7 +294,13 @@ onMounted(loadPresets)
       </div>
     </FilterSection>
 
-    <FilterSection title="Auswahl" :summary="SELECTION_LABELS[filters.selection]" :open="openSection === 'selection'" @toggle="toggle('selection')">
+    <FilterSection
+      v-if="shows('selection')"
+      title="Auswahl"
+      :summary="SELECTION_LABELS[filters.selection]"
+      :open="openSection === 'selection'"
+      @toggle="toggle('selection')"
+    >
       <ChoiceChips v-model="filters.selection" :options="selectionOptions" />
       <span class="hint">
         Problemfälle: langsamste 30 %, noch zu wenige Versuche oder kürzlich Fehler.
@@ -175,6 +309,7 @@ onMounted(loadPresets)
     </FilterSection>
 
     <FilterSection
+      v-if="shows('presets')"
       title="Vorlagen"
       :summary="presets.length === 0 ? 'keine' : `${presets.length} gespeichert`"
       :open="openSection === 'presets'"

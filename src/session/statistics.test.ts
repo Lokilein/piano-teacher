@@ -97,3 +97,19 @@ describe('task selection', () => {
     expect(b).toBeLessThan(c)
   })
 })
+
+describe('task selection in a mix', () => {
+  it('chooses the category first so small categories are not crowded out', () => {
+    const tasks: Task[] = [
+      ...Array.from({ length: 50 }, (_, i) => ({ id: `note:${i}`, category: 'notes' as const })),
+      { id: 'scale:C:major', category: 'scales' as const },
+      { id: 'scale:G:major', category: 'scales' as const },
+    ]
+    let scales = 0
+    for (let i = 0; i < 400; i++) {
+      if (pickNextTask(tasks, null, 'random', new Map(), Math.random).category === 'scales') scales++
+    }
+    expect(scales).toBeGreaterThan(140)
+    expect(scales).toBeLessThan(260)
+  })
+})

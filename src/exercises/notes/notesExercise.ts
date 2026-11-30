@@ -2,8 +2,6 @@ import {
   type Clef,
   type Pitch,
   type PitchClass,
-  HIGHEST_PIANO_KEY,
-  LOWEST_PIANO_KEY,
   chroma,
   isInRange,
   keyId,
@@ -11,12 +9,13 @@ import {
   mod,
   parseKeyId,
   pitchClassId,
-  pitchForMidi,
   pitchId,
   scalePitchClasses,
+  scalePitchesOnPiano,
 } from '@/theory'
 import {
   type ExerciseFilters,
+  BASE_FILTERS,
   includesNamePrompts,
   includesStaffPrompts,
   selectedClefs,
@@ -37,13 +36,8 @@ export type NoteTask = Task & { category: 'notes'; keyIds: string[] } & (
 export const notesExercise: Exercise<NoteTask> = {
   category: 'notes',
 
-  defaultFilters: {
-    keys: { kind: 'maxAccidentals', max: 2 },
-    clef: 'both',
-    range: { kind: 'ledger', ledgerLines: 2 },
-    prompt: 'both',
-    selection: 'random',
-  },
+  defaultFilters: BASE_FILTERS,
+  timing: 'fromDisplay',
 
   generate(filters: ExerciseFilters): NoteTask[] {
     const tasks = new Map<string, NoteTask>()
@@ -70,7 +64,7 @@ export const notesExercise: Exercise<NoteTask> = {
 
   present(task, random): Prompt {
     if (task.kind === 'name') return { kind: 'noteName', pitchClass: task.pitchClass }
-    return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.keyIds, random)), pitches: [task.pitch] }
+    return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.keyIds, random)), chords: [[task.pitch]] }
   },
 
   createEvaluator(task): Evaluator {
@@ -97,15 +91,6 @@ function addTask(tasks: Map<string, NoteTask>, key: string, task: NoteTask) {
   const existing = tasks.get(task.id) ?? task
   if (!existing.keyIds.includes(key)) existing.keyIds.push(key)
   tasks.set(task.id, existing)
-}
-
-function scalePitchesOnPiano(scale: PitchClass[]): Pitch[] {
-  const pitches: Pitch[] = []
-  for (let midi = LOWEST_PIANO_KEY; midi <= HIGHEST_PIANO_KEY; midi++) {
-    const pc = scale.find((p) => chroma(p) === mod(midi, 12))
-    if (pc) pitches.push(pitchForMidi(midi, pc))
-  }
-  return pitches
 }
 
 /** Spelling helper for the reference view: the scale notes of a key across the whole piano. */

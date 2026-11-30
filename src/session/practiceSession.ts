@@ -18,6 +18,8 @@ export interface SessionSnapshot {
   showingError: boolean
   /** Only set in phase "solution". */
   solution: Solution | null
+  /** For sequences (scales, melodic intervals): correct notes of the current run. */
+  progress: { done: number; total: number } | null
   lastTimeMs: number | null
   completed: number
 }
@@ -69,13 +71,26 @@ export class PracticeSession {
   handleInput(input: NoteInput): void {
     if (this.state.phase !== 'running') return
     const verdict = this.evaluator.handle(input)
+    const progress = this.evaluator.progress?.() ?? null
     if (verdict === 'error') {
-      this.update({ errors: this.state.errors + 1, showingError: true })
+      if (this.exercise().timing === 'fromLastError') this.restartClock(input.time)
+      this.update({ errors: this.state.errors + 1, showingError: true, progress })
     } else if (verdict === 'success') {
+      this.update({ progress })
       this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal))
-    } else if (input.type === 'on' && this.state.showingError) {
-      this.update({ showingError: false })
+    } else if (input.type === 'on') {
+      this.update({ showingError: false, progress })
     }
+  }
+
+  private exercise(): Exercise {
+    return this.deps.exerciseFor(this.state.task)
+  }
+
+  /** The failed run does not count; the new run is timed from the wrong note on. */
+  private restartClock(time: number): void {
+    this.shownAt = time
+    this.pausedTotal = 0
   }
 
   pause(): void {
@@ -133,7 +148,17 @@ export class PracticeSession {
     this.evaluator = exercise.createEvaluator(task, prompt)
     this.shownAt = this.deps.now()
     this.pausedTotal = 0
-    this.state = { phase: 'running', task, prompt, errors: 0, showingError: false, solution: null, lastTimeMs, completed }
+    this.state = {
+      phase: 'running',
+      task,
+      prompt,
+      errors: 0,
+      showingError: false,
+      solution: null,
+      progress: this.evaluator.progress?.() ?? null,
+      lastTimeMs,
+      completed,
+    }
     this.emit()
   }
 

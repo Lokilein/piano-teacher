@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test'
+import { installFakePiano, playChord, playNote } from './fakeMidi'
+import { choose, completed, expectTaskCount, openRow, start, toggleChip } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await installFakePiano(page)
+})
+
+/** Limits a category to C major only. */
+async function onlyCMajor(page: import('@playwright/test').Page) {
+  await choose(page, 'Tonarten', 'Einzelne Tonart')
+  await page.getByRole('radio', { name: 'C-Dur', exact: true }).click()
+}
+
+test('scale: a wrong note restarts the run, the full scale succeeds', async ({ page }) => {
+  await page.goto('/#/practice/scales')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Über Namen')
+  await expectTaskCount(page, 1)
+  await start(page)
+  await expect(page.getByText('C-Dur')).toBeVisible()
+
+  await playNote(page, 60)
+  await playNote(page, 62)
+  await expect(page.locator('.progress .dot.done')).toHaveCount(2)
+  await playNote(page, 63)
+  await expect(page.locator('.prompt.error')).toBeVisible()
+  await expect(page.locator('.progress .dot.done')).toHaveCount(0)
+
+  for (const midi of [48, 50, 52, 53, 55, 57, 59, 60]) await playNote(page, midi)
+  await expect(completed(page)).toContainText('1')
+})
+
+test('scale by key signature shows the signature and "Dur"', async ({ page }) => {
+  await page.goto('/#/practice/scales')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Über Vorzeichen')
+  await start(page)
+  await expect(page.locator('.signature .text-prompt')).toHaveText('Dur')
+  await expect(page.locator('.signature svg')).toBeVisible()
+})
+
+test('chord by name: the right inversion in any octave', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Als Akkordname')
+  await toggleChip(page, 'Umkehrungen', 'Grundstellung')
+  await page.getByRole('checkbox', { name: '2. Umkehrung' }).click()
+  await expectTaskCount(page, 1)
+  await start(page)
+  await expect(page.getByText('1. Umkehrung')).toBeVisible()
+
+  await playChord(page, [48, 52, 55]) // root position: wrong
+  await expect(page.locator('.stat', { hasText: 'Fehler' })).toContainText('1')
+  await playChord(page, [76, 79, 84]) // E G C, two octaves up
+  await expect(completed(page)).toContainText('1')
+})
+
+test('chord on the staff renders a stacked chord', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Als Noten')
+  await start(page)
+  await expect(page.locator('.staff svg .vf-stavenote')).toHaveCount(1)
+})
+
+test('interval by name: an octave up from the shown note', async ({ page }) => {
+  const midiOf: Record<string, number> = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, H: 71 }
+  await page.goto('/#/practice/intervals')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Als Name')
+  await openRow(page, 'Intervalle')
+  // Deselect everything except the octave.
+  for (const name of ['kleine Sekunde', 'große Sekunde', 'kleine Terz', 'große Terz', 'reine Quarte', 'Tritonus',
+    'reine Quinte', 'kleine Sexte', 'große Sexte', 'kleine Septime', 'große Septime']) {
+    await page.getByRole('checkbox', { name, exact: true }).click()
+  }
+  await expectTaskCount(page, 7)
+  await start(page)
+  await expect(page.getByText('reine Oktave')).toBeVisible()
+  const startName = (await page.locator('.sub').textContent())!.replace('aufwärts von ', '').trim()
+  await playNote(page, midiOf[startName])
+  await playNote(page, midiOf[startName] + 12)
+  await expect(completed(page)).toContainText('1')
+})
+
+test('mix: shows the category of the current task', async ({ page }) => {
+  await page.goto('/#/practice/mix')
+  await toggleChip(page, 'Kategorien', 'Tasten')
+  await page.getByRole('checkbox', { name: 'Akkorde und Umkehrungen' }).click()
+  await page.getByRole('checkbox', { name: 'Intervalle' }).click()
+  await expect(page.locator('.filter-section .header', { hasText: 'Kategorien' })).toContainText('Tonleitern')
+  await start(page)
+  await expect(page.locator('.toolbar')).toContainText('Tonleitern')
+})

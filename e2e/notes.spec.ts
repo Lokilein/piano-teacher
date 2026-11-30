@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { installFakePiano, playNote } from './fakeMidi'
+import { openRow } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await installFakePiano(page)
 })
-
-async function openRow(page: import('@playwright/test').Page, title: string) {
-  await page.locator('.filter-section .header', { hasText: title }).click()
-}
 
 /** Restricts the "Tasten" exercise to the single task middle C. */
 async function startMiddleCOnly(page: import('@playwright/test').Page) {

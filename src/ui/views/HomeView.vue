@@ -6,18 +6,16 @@ import { CATEGORY_LABELS, CATEGORY_TILES } from '../categories'
   <div class="home">
     <h2>Was möchtest du üben?</h2>
     <div class="tiles">
-      <component
-        :is="tile.available ? 'RouterLink' : 'div'"
+      <RouterLink
         v-for="tile in CATEGORY_TILES"
-        :key="tile.category"
-        :to="`/practice/${tile.category}`"
+        :key="tile.mode"
+        :to="`/practice/${tile.mode}`"
         class="tile"
-        :class="{ disabled: !tile.available }"
+        :class="{ mix: tile.mode === 'mix' }"
       >
-        <h3>{{ CATEGORY_LABELS[tile.category] }}</h3>
+        <h3>{{ CATEGORY_LABELS[tile.mode] }}</h3>
         <p>{{ tile.description }}</p>
-        <span v-if="!tile.available" class="soon">kommt bald</span>
-      </component>
+      </RouterLink>
     </div>
   </div>
 </template>
@@ -38,23 +36,17 @@ import { CATEGORY_LABELS, CATEGORY_TILES } from '../categories'
   text-decoration: none;
   min-height: 140px;
 }
-a.tile:hover {
+.tile:hover {
   border-color: var(--accent);
+}
+.tile.mix {
+  border-style: dashed;
 }
 .tile h3 {
   margin: 0 0 0.5rem;
 }
 .tile p {
   margin: 0;
-  color: var(--muted);
-}
-.disabled {
-  opacity: 0.55;
-}
-.soon {
-  display: inline-block;
-  margin-top: 0.75rem;
-  font-size: 0.85rem;
   color: var(--muted);
 }
 </style>

@@ -1,13 +1,30 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import { type Category, type ExerciseFilters, type Task, exerciseFor } from '@/exercises'
+import {
+  type Category,
+  type ExerciseFilters,
+  type SelectionMode,
+  type Task,
+  CATEGORIES,
+  exerciseFor,
+} from '@/exercises'
+import type { AttemptRecord } from '@/storage'
 import { PracticeSession, type SessionSnapshot } from '@/session'
 import { createWakeLock } from '../composables/useWakeLock'
+import type { PracticeMode } from '../categories'
 import { inputHub, storage } from '../services'
 import { useSettingsStore } from './settings'
 import { plainCopy } from '../plainCopy'
 
-const filterKey = (category: Category) => `filters:${category}`
+/** The mix uses each category's own last filters; only the categories and selection are chosen here. */
+export interface MixSettings {
+  categories: Category[]
+  selection: SelectionMode
+}
+
+export const DEFAULT_MIX: MixSettings = { categories: [...CATEGORIES], selection: 'random' }
+
+const settingsKey = (mode: PracticeMode) => `filters:${mode}`
 
 /** Connects a PracticeSession with the input hub, storage and screen wake lock. */
 export const usePracticeStore = defineStore('practice', () => {
@@ -17,28 +34,51 @@ export const usePracticeStore = defineStore('practice', () => {
   let cleanup: (() => void)[] = []
   const wakeLock = createWakeLock()
 
+  function defaultFilters(category: Category): ExerciseFilters {
+    return plainCopy(exerciseFor(category).defaultFilters)
+  }
+
   async function loadFilters(category: Category): Promise<ExerciseFilters> {
-    const stored = await storage.settings.get<Partial<ExerciseFilters>>(filterKey(category))
+    const stored = await storage.settings.get<Partial<ExerciseFilters>>(settingsKey(category))
     return { ...defaultFilters(category), ...stored }
   }
 
-  function defaultFilters(category: Category): ExerciseFilters {
-    return plainCopy(exerciseFor(category).defaultFilters)
+  async function loadMixSettings(): Promise<MixSettings> {
+    const stored = await storage.settings.get<Partial<MixSettings>>(settingsKey('mix'))
+    return { ...plainCopy(DEFAULT_MIX), ...stored }
+  }
+
+  async function loadAllFilters(): Promise<Record<Category, ExerciseFilters>> {
+    const entries = await Promise.all(CATEGORIES.map(async (c) => [c, await loadFilters(c)] as const))
+    return Object.fromEntries(entries) as Record<Category, ExerciseFilters>
   }
 
   function generateTasks(category: Category, filters: ExerciseFilters): Task[] {
     return exerciseFor(category).generate(filters)
   }
 
+  function generateMixTasks(mix: MixSettings, filtersByCategory: Record<Category, ExerciseFilters>): Task[] {
+    return mix.categories.flatMap((category) => generateTasks(category, filtersByCategory[category]))
+  }
+
   async function start(category: Category, filters: ExerciseFilters) {
+    await storage.settings.put(settingsKey(category), plainCopy(filters))
+    await run(generateTasks(category, filters), filters.selection, [category])
+  }
+
+  async function startMix(mix: MixSettings) {
+    await storage.settings.put(settingsKey('mix'), plainCopy(mix))
+    await run(generateMixTasks(mix, await loadAllFilters()), mix.selection, mix.categories)
+  }
+
+  async function run(tasks: Task[], selection: SelectionMode, categories: Category[]) {
     stop()
-    await storage.settings.put(filterKey(category), plainCopy(filters))
-    const tasks = generateTasks(category, filters)
+    const history: AttemptRecord[] = (await Promise.all(categories.map((c) => storage.attempts.byCategory(c)))).flat()
     session = new PracticeSession({
       tasks,
       exerciseFor: (task) => exerciseFor(task.category),
-      selection: filters.selection,
-      history: await storage.attempts.byCategory(category),
+      selection,
+      history,
       record: (attempt) => storage.attempts.add(attempt),
       now: () => performance.now(),
       schedule: (callback, ms) => void setTimeout(callback, ms),
@@ -64,10 +104,14 @@ export const usePracticeStore = defineStore('practice', () => {
   return {
     snapshot,
     isActive,
-    loadFilters,
     defaultFilters,
+    loadFilters,
+    loadMixSettings,
+    loadAllFilters,
     generateTasks,
+    generateMixTasks,
     start,
+    startMix,
     stop,
     pause: () => session?.pause(),
     resume: () => session?.resume(),

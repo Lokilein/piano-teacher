@@ -4,34 +4,52 @@ import { useRoute } from 'vue-router'
 import type { Category, ExerciseFilters } from '@/exercises'
 import { joinNames } from '@/theory'
 import FilterPanel from '../components/FilterPanel.vue'
+import MixPanel from '../components/MixPanel.vue'
 import PianoKeyboard, { type KeyMark } from '../components/PianoKeyboard.vue'
 import PromptView from '../components/PromptView.vue'
-import { CATEGORY_LABELS } from '../categories'
+import { CATEGORY_LABELS, type PracticeMode } from '../categories'
 import { useMidiStore } from '../stores/midi'
-import { usePracticeStore } from '../stores/practice'
+import { type MixSettings, usePracticeStore } from '../stores/practice'
 import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 
 const route = useRoute()
-const category = computed(() => route.params.category as Category)
+const mode = computed(() => route.params.category as PracticeMode)
+const category = computed(() => (mode.value === 'mix' ? null : (mode.value as Category)))
 const practice = usePracticeStore()
 const midi = useMidiStore()
 const { settings } = useSettingsStore()
 
 const filters = ref<ExerciseFilters | null>(null)
-const taskCount = computed(() => (filters.value ? practice.generateTasks(category.value, filters.value).length : 0))
+const mix = ref<MixSettings | null>(null)
+const allFilters = ref<Record<Category, ExerciseFilters> | null>(null)
 
-onMounted(async () => {
-  filters.value = await practice.loadFilters(category.value)
+const taskCount = computed(() => {
+  if (category.value && filters.value) return practice.generateTasks(category.value, filters.value).length
+  if (mix.value && allFilters.value) return practice.generateMixTasks(mix.value, allFilters.value).length
+  return 0
 })
-onBeforeUnmount(() => practice.stop())
-watch(category, async (value) => {
+
+async function load() {
   practice.stop()
-  filters.value = await practice.loadFilters(value)
-})
+  filters.value = null
+  mix.value = null
+  if (category.value) {
+    filters.value = await practice.loadFilters(category.value)
+  } else {
+    allFilters.value = await practice.loadAllFilters()
+    mix.value = await practice.loadMixSettings()
+  }
+}
+
+onMounted(load)
+onBeforeUnmount(() => practice.stop())
+watch(mode, load)
 
 async function start() {
-  if (filters.value && taskCount.value > 0) await practice.start(category.value, filters.value)
+  if (taskCount.value === 0) return
+  if (category.value && filters.value) await practice.start(category.value, filters.value)
+  else if (mix.value) await practice.startMix(mix.value)
 }
 
 const snapshot = computed(() => practice.snapshot)
@@ -62,13 +80,15 @@ function formatSeconds(ms: number | null): string {
   <div class="practice">
     <div v-if="!snapshot" class="setup">
       <div class="setup-filters">
-        <h2>{{ CATEGORY_LABELS[category] }}</h2>
+        <h2>{{ CATEGORY_LABELS[mode] }}</h2>
         <FilterPanel
-          v-if="filters"
+          v-if="category && filters"
+          :key="category"
           v-model="filters"
           :category="category"
           :defaults="practice.defaultFilters(category)"
         />
+        <MixPanel v-else-if="mix" v-model="mix" />
       </div>
       <div class="setup-start">
         <button class="start-button" :disabled="taskCount === 0" @click="start">Start</button>
@@ -80,6 +100,7 @@ function formatSeconds(ms: number | null): string {
 
     <template v-else>
       <div class="toolbar">
+        <span v-if="mode === 'mix'" class="stat"><strong>{{ CATEGORY_LABELS[snapshot.task.category] }}</strong></span>
         <span class="stat">Erledigt: <strong>{{ snapshot.completed }}</strong></span>
         <span class="stat">Letzte Zeit: <strong>{{ formatSeconds(snapshot.lastTimeMs) }}</strong></span>
         <span class="stat">Fehler: <strong>{{ snapshot.errors }}</strong></span>
@@ -96,6 +117,15 @@ function formatSeconds(ms: number | null): string {
       <div class="stage">
         <div v-if="snapshot.phase === 'paused'" class="paused">Pause – die Uhr steht.</div>
         <PromptView v-else :prompt="snapshot.prompt" :status="status" />
+      </div>
+
+      <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase !== 'solution'" class="progress" aria-label="Fortschritt">
+        <span
+          v-for="i in snapshot.progress.total"
+          :key="i"
+          class="dot"
+          :class="{ done: i <= snapshot.progress.done, error: snapshot.showingError }"
+        />
       </div>
 
       <div v-if="snapshot.phase === 'solution'" class="solution">
@@ -215,5 +245,24 @@ function formatSeconds(ms: number | null): string {
 }
 .keys {
   flex-shrink: 0;
+}
+.progress {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+.dot.done {
+  background: var(--success);
+  border-color: var(--success);
+}
+.dot.error {
+  border-color: var(--error);
 }
 </style>

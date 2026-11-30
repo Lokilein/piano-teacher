@@ -1,5 +1,7 @@
 import {
   type Accidental,
+  HIGHEST_PIANO_KEY,
+  LOWEST_PIANO_KEY,
   type PitchClass,
   type Pitch,
   LETTERS,
@@ -105,4 +107,14 @@ export function relativeKey(key: Key): Key {
   const fifths = signatureFifths(key)
   const tonics = key.mode === 'major' ? MINOR_TONICS : MAJOR_TONICS
   return { tonic: parsePitchClass(tonics[fifths + 7]), mode: key.mode === 'major' ? 'minor' : 'major' }
+}
+
+/** All notes of a scale across the 88 keys, spelled like the scale. */
+export function scalePitchesOnPiano(scale: readonly PitchClass[]): Pitch[] {
+  const pitches: Pitch[] = []
+  for (let midi = LOWEST_PIANO_KEY; midi <= HIGHEST_PIANO_KEY; midi++) {
+    const pc = scale.find((p) => chroma(p) === mod(midi, 12))
+    if (pc) pitches.push(pitchForMidi(midi, pc))
+  }
+  return pitches
 }
