@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CategoryOverview } from '@/session'
 import { CATEGORY_LABELS } from '../../categories'
-import { formatChange, formatDay, formatSeconds } from '../../format'
+import { formatChange, formatSeconds } from '../../format'
 import Sparkline from './Sparkline.vue'
 
 const props = defineProps<{ overview: CategoryOverview; selected: boolean }>()
@@ -19,11 +19,15 @@ const direction = computed(() => {
 <template>
   <button type="button" class="tile" :class="{ selected }" :aria-pressed="selected" @click="$emit('select')">
     <span class="label">{{ CATEGORY_LABELS[overview.category] }}</span>
-    <template v-if="overview.day">
-      <span class="value">{{ formatSeconds(overview.medianDay) }}</span>
-      <span class="sub">Median {{ formatDay(overview.day) }} · gesamt {{ formatSeconds(overview.medianOverall) }}</span>
+    <template v-if="overview.hasData">
+      <span class="value">{{ formatSeconds(overview.medianToday) }}</span>
+      <span class="sub">
+        {{ overview.medianToday === null ? 'Heute noch nicht geübt' : 'Median heute' }} · gesamt
+        {{ formatSeconds(overview.medianOverall) }}
+      </span>
       <span class="bottom">
-        <span class="delta" :class="direction">
+        <span v-if="overview.medianToday === null" class="delta"></span>
+        <span v-else class="delta" :class="direction">
           <template v-if="direction === 'faster'">▼ {{ formatChange(overview.change) }} schneller</template>
           <template v-else-if="direction === 'slower'">▲ {{ formatChange(overview.change) }} langsamer</template>
           <template v-else>● wie gesamt</template>

@@ -50,27 +50,31 @@ export function dailyMedians(attempts: readonly AttemptRecord[]): DayMedian[] {
 
 export interface CategoryOverview {
   category: Category
-  /** The latest practice day of this category – "today" if practised today. */
-  day: string | null
-  medianDay: number | null
+  /** Whether the category has any attempts at all. */
+  hasData: boolean
+  /** Median of today; null if not practised today. */
+  medianToday: number | null
   medianOverall: number | null
-  /** Relative change of the day against overall; negative = faster. */
+  /** Relative change of today against overall; negative = faster. */
   change: number | null
   trend: number[]
 }
 
-export function categoryOverview(category: Category, attempts: readonly AttemptRecord[]): CategoryOverview {
+/**
+ * "Today" is always the real today, so the tile shows whether I practised today.
+ * Gaps are only skipped in the past: the trend lists practice days only.
+ */
+export function categoryOverview(category: Category, attempts: readonly AttemptRecord[], today: string): CategoryOverview {
   const own = attempts.filter((a) => a.category === category)
-  const daily = dailyMedians(own)
-  const latest = daily.at(-1) ?? null
+  const medianToday = median(times(own.filter((a) => a.day === today)))
   const medianOverall = median(times(own))
   return {
     category,
-    day: latest?.day ?? null,
-    medianDay: latest?.median ?? null,
+    hasData: own.length > 0,
+    medianToday,
     medianOverall,
-    change: relativeChange(latest?.median ?? null, medianOverall),
-    trend: daily.slice(-TREND_POINTS).map((d) => d.median),
+    change: relativeChange(medianToday, medianOverall),
+    trend: dailyMedians(own).slice(-TREND_POINTS).map((d) => d.median),
   }
 }
 

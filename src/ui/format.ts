@@ -2,7 +2,7 @@ import { localDay } from '@/storage'
 
 /** "1,23 s" – German decimal comma. */
 export function formatSeconds(ms: number | null): string {
-  return ms === null ? '–' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`
+  return ms === null ? '–' : `${(ms / 1000).toFixed(2).replace('.', ',')}\u00a0s`
 }
 
 /** "−12 %" / "+8 %"; with a real minus sign so it lines up with the plus. */

@@ -43,11 +43,16 @@ describe('evaluation', () => {
     expect(onlyRandom(notes)).toHaveLength(6)
   })
 
-  it('summarises a category: latest day against overall', () => {
-    const overview = categoryOverview('notes', attempts)
-    expect(overview).toMatchObject({ day: '2026-11-20', medianDay: 800, medianOverall: 1100, trend: [2000, 800] })
+  it('summarises a category: today against overall', () => {
+    const overview = categoryOverview('notes', attempts, '2026-11-20')
+    expect(overview).toMatchObject({ hasData: true, medianToday: 800, medianOverall: 1100, trend: [2000, 800] })
     expect(overview.change).toBeCloseTo(-0.2727, 3)
-    expect(categoryOverview('scales', attempts)).toMatchObject({ day: null, medianDay: null, change: null, trend: [] })
+    expect(categoryOverview('scales', attempts, '2026-11-20')).toMatchObject({ hasData: false, medianToday: null, change: null, trend: [] })
+  })
+
+  it('shows today as not practised instead of falling back to the latest practice day', () => {
+    const overview = categoryOverview('notes', attempts, '2026-11-22')
+    expect(overview).toMatchObject({ hasData: true, medianToday: null, change: null, medianOverall: 1100, trend: [2000, 800] })
   })
 
   it('evaluates tasks with median, 70th percentile and error rate, sorted by change', () => {

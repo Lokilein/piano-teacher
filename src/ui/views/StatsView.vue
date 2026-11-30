@@ -12,7 +12,7 @@ import {
   practiceDays,
   slowestTasks,
 } from '@/session'
-import type { AttemptRecord } from '@/storage'
+import { type AttemptRecord, localDay } from '@/storage'
 import { storage } from '../services'
 import { useSettingsStore } from '../stores/settings'
 import { CATEGORY_LABELS } from '../categories'
@@ -33,21 +33,22 @@ const attempts = ref<AttemptRecord[] | null>(null)
 onMounted(async () => (attempts.value = await storage.attempts.all()))
 
 const category = ref<Category>('notes')
-const day = ref<string | null>(null)
+const day = ref<string>(localDay(new Date()))
 
 const ofCategory = computed(() => (attempts.value ?? []).filter((a) => a.category === category.value))
 /** Category-wide figures may leave out problem-case practice, which picks slow tasks on purpose. */
 const forTrends = (list: readonly AttemptRecord[]) => (settings.trendsRandomOnly ? onlyRandom(list) : list)
 
-const overviews = computed(() => CATEGORIES.map((c) => categoryOverview(c, forTrends(attempts.value ?? []))))
-const days = computed(() => practiceDays(ofCategory.value).reverse())
+const overviews = computed(() => CATEGORIES.map((c) => categoryOverview(c, forTrends(attempts.value ?? []), today)))
+const today = localDay(new Date())
+/** Today is always selectable, even before practising; earlier days only if practised. */
+const days = computed(() => [today, ...practiceDays(ofCategory.value).reverse().filter((d) => d !== today)])
 
-// Choose the most practised category first, then its latest day.
+// Choose the most practised category first.
 watch(attempts, (list) => {
   const counts = CATEGORIES.map((c) => (list ?? []).filter((a) => a.category === c).length)
   if (Math.max(...counts) > 0) category.value = CATEGORIES[counts.indexOf(Math.max(...counts))]
 })
-watch(days, (list) => (day.value = list[0] ?? null), { immediate: true })
 
 const trend = computed(() => {
   const list = forTrends(ofCategory.value)
@@ -68,7 +69,7 @@ const problems = computed(() =>
   analyzeCategory(ofCategory.value, tasks.value.map((t) => t.taskId), settingsStore.problemPolicy()),
 )
 const heat = computed(() => keyHeat(ofCategory.value))
-const dayLabel = computed(() => (day.value ? formatDay(day.value) : ''))
+const dayLabel = computed(() => formatDay(day.value))
 </script>
 
 <template>
@@ -85,7 +86,7 @@ const dayLabel = computed(() => (day.value ? formatDay(day.value) : ''))
         <h2>Auswertung</h2>
         <label>
           Übungstag
-          <select v-model="day" :disabled="days.length === 0">
+          <select v-model="day">
             <option v-for="d in days" :key="d" :value="d">{{ formatDay(d) }}</option>
           </select>
         </label>

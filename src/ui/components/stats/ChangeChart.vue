@@ -69,7 +69,9 @@ const options = computed<ChartOptions<'bar'>>(() => ({
       <span><i class="swatch faster"></i>schneller als gesamt</span>
       <span><i class="swatch slower"></i>langsamer als gesamt</span>
     </div>
-    <p v-if="rows.length === 0" class="empty">An diesem Tag gibt es keine Aufgabe mit Vergleichswert.</p>
+    <p v-if="rows.length === 0" class="empty">
+      {{ dayLabel === 'Heute' ? 'Heute hast du in dieser Kategorie noch nicht geübt.' : 'An diesem Tag gibt es keine Aufgabe mit Vergleichswert.' }}
+    </p>
     <div v-else class="canvas" :style="{ height: `${rows.length * ROW_HEIGHT + AXIS_BAND}px` }">
       <Bar :data="data" :options="options" />
     </div>

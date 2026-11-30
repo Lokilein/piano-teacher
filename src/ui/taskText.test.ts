@@ -21,7 +21,7 @@ describe('taskTitle', () => {
 
 describe('format', () => {
   it('formats times, changes and days', () => {
-    expect(formatSeconds(1234)).toBe('1,23 s')
+    expect(formatSeconds(1234)).toBe('1,23\u00a0s')
     expect(formatChange(-0.123)).toBe('−12 %')
     expect(formatChange(0.08)).toBe('+8 %')
     expect(formatChange(0.001)).toBe('±0 %')

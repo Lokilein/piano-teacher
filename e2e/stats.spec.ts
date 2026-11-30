@@ -21,7 +21,7 @@ test('shows tile, trend and task table after practising', async ({ page }) => {
   await page.getByRole('button', { name: 'Beenden' }).click()
 
   await page.getByRole('link', { name: 'Auswertung' }).click()
-  await expect(page.locator('.tile', { hasText: 'Tasten' })).toContainText('Median Heute')
+  await expect(page.locator('.tile', { hasText: 'Tasten' })).toContainText('Median heute')
   await expect(page.locator('.tile', { hasText: 'Intervalle' })).toContainText('Noch keine Daten')
   await expect(page.getByRole('heading', { name: 'Tasten: Median je Übungstag' })).toBeVisible()
   const row = page.locator('.card', { hasText: 'Alle Aufgaben' }).locator('tbody tr')
