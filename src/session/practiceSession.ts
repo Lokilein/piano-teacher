@@ -1,4 +1,4 @@
-import type { Evaluator, Exercise, NoteInput, Prompt, Random, SelectionMode, Solution, Task } from '@/exercises'
+import type { Evaluator, Exercise, NoteInput, Progress, Prompt, Random, SelectionMode, Solution, Task } from '@/exercises'
 import { type AttemptRecord, localDay } from '@/storage'
 import { pickNextTask } from './selection'
 import { type ProblemPolicy, type TaskStats, DEFAULT_PROBLEM_POLICY, analyzeCategory } from './statistics'
@@ -18,8 +18,8 @@ export interface SessionSnapshot {
   showingError: boolean
   /** Only set in phase "solution". */
   solution: Solution | null
-  /** For sequences (scales, melodic intervals): correct notes of the current run. */
-  progress: { done: number; total: number } | null
+  /** For sequences, chords and intervals: correct notes of the current run. */
+  progress: Progress | null
   lastTimeMs: number | null
   completed: number
 }

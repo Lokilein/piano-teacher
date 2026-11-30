@@ -1,4 +1,4 @@
-import type { Evaluator } from './types'
+import type { Evaluator, NoteInput, Verdict } from './types'
 
 /** Decides which key may serve as the reference note (exact key or any octave). */
 export type ReferenceRule = (midi: number) => boolean
@@ -43,7 +43,11 @@ export function sequenceEvaluator(offsets: readonly number[], isStart: Reference
       begin(input.midi)
       return 'error'
     },
-    progress: () => ({ done, total: offsets.length }),
+    progress: () => ({
+      done,
+      total: offsets.length,
+      keys: base === null ? [] : offsets.slice(0, done).map((offset) => base! + offset),
+    }),
   }
 }
 
@@ -78,5 +82,52 @@ export function simultaneousEvaluator(shape: readonly number[], isLowest: Refere
       before.delete(input.midi)
       return fits(before) ? 'error' : 'pending'
     },
+  }
+}
+
+/**
+ * A chord (or harmonic interval) may be played in two ways, so it also works with a
+ * mouse on the on-screen keyboard and as a broken chord on the piano:
+ * - held together: all keys down at the same time, in any order of pressing;
+ * - broken: one after another from the lowest note upwards, releasing is allowed.
+ * There is no time window – what counts is the keys, not how fast they come.
+ *
+ * A pressed key that fits neither way is an error. A key that only fits the
+ * "together" way is fine while it is held, but releasing it before the chord is
+ * complete is an error (e.g. a mouse click on E first when C–E–G is asked).
+ * Every error starts the broken run over. Holding a wrong chord is not excused by
+ * a matching broken run, because the broken way only counts while no other key is held.
+ */
+export function chordEvaluator(shape: readonly number[], isLowest: ReferenceRule): Evaluator {
+  const together = simultaneousEvaluator(shape, isLowest)
+  let broken = sequenceEvaluator(shape, isLowest)
+  /** Keys whose press was already counted as an error – their release is not counted again. */
+  const counted = new Set<number>()
+
+  const runKeys = () => broken.progress!().keys
+  const restartRun = () => (broken = sequenceEvaluator(shape, isLowest))
+
+  function release(midi: number): Verdict {
+    const wasCounted = counted.delete(midi)
+    if (wasCounted || runKeys().includes(midi)) return 'pending'
+    restartRun()
+    return 'error'
+  }
+
+  function press(input: NoteInput): Verdict {
+    const togetherVerdict = together.handle(input)
+    let brokenVerdict = broken.handle(input)
+    if (brokenVerdict !== 'error' && [...input.held].some((key) => !runKeys().includes(key))) brokenVerdict = 'error'
+    if (togetherVerdict === 'success' || brokenVerdict === 'success') return 'success'
+    if (togetherVerdict === 'pending' || brokenVerdict === 'pending') return 'pending'
+    if (!runKeys().includes(input.midi)) restartRun()
+    // The whole wrong grip is one mistake: none of its keys counts again on release.
+    for (const key of input.held) if (!runKeys().includes(key)) counted.add(key)
+    return 'error'
+  }
+
+  return {
+    handle: (input) => (input.type === 'on' ? press(input) : release(input.midi)),
+    progress: () => broken.progress!(),
   }
 }

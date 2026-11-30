@@ -62,6 +62,8 @@ const status = computed<StaffStatus>(() => {
 
 const keyMarks = computed(() => {
   const marks: Partial<Record<number, KeyMark>> = {}
+  // Keys of the current run stay marked, so a chord can be clicked note by note.
+  for (const key of snapshot.value?.progress?.keys ?? []) marks[key] = 'correct'
   for (const key of snapshot.value?.solution?.midi ?? []) marks[key] = 'solution'
   return marks
 })

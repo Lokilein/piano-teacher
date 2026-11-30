@@ -93,3 +93,33 @@ test('mix: shows the category of the current task', async ({ page }) => {
   await start(page)
   await expect(page.locator('.toolbar')).toContainText('Tonleitern')
 })
+
+test('chord with mouse clicks on the on-screen keyboard: note by note, a wrong click resets', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await onlyCMajor(page)
+  await choose(page, 'Abfrageart', 'Als Akkordname')
+  await toggleChip(page, 'Umkehrungen', '1. Umkehrung')
+  await page.getByRole('checkbox', { name: '2. Umkehrung' }).click()
+  await expectTaskCount(page, 1)
+  await start(page)
+
+  // White keys from A0: C4 = 23, D4 = 24, E4 = 25, G4 = 27.
+  const click = async (whiteIndex: number) => {
+    const key = page.locator('.keyboard rect.white').nth(whiteIndex)
+    await key.dispatchEvent('pointerdown', { pointerId: 1 })
+    await page.locator('.keyboard').dispatchEvent('pointerup', { pointerId: 1 })
+  }
+  await click(23)
+  await click(25)
+  await expect(page.locator('.keyboard rect.correct')).toHaveCount(2)
+  await expect(page.locator('.progress .dot.done')).toHaveCount(2)
+
+  await click(24) // D: wrong, back to zero
+  await expect(page.locator('.stat', { hasText: 'Fehler' })).toContainText('1')
+  await expect(page.locator('.keyboard rect.correct')).toHaveCount(0)
+
+  await click(23)
+  await click(25)
+  await click(27)
+  await expect(completed(page)).toContainText('1')
+})

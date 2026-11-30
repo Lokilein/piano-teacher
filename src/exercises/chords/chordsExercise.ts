@@ -23,7 +23,7 @@ import {
   selectedClefs,
   selectedKeys,
 } from '../filters'
-import { anyOctaveOf, exactKey, simultaneousEvaluator } from '../evaluators'
+import { anyOctaveOf, chordEvaluator, exactKey } from '../evaluators'
 import type { Exercise, Prompt, Solution, Task } from '../types'
 
 /**
@@ -78,7 +78,7 @@ export const chordsExercise: Exercise<ChordTask> = {
   createEvaluator(task) {
     const voicing = task.kind === 'staff' ? task.voicing : nameVoicing(task)
     const lowest = task.kind === 'staff' ? exactKey(midiOf(voicing[0])) : anyOctaveOf(chroma(voicing[0]))
-    return simultaneousEvaluator(voicingShape(voicing), lowest)
+    return chordEvaluator(voicingShape(voicing), lowest)
   },
 
   solution(task): Solution {

@@ -38,8 +38,15 @@ export type Verdict = 'pending' | 'error' | 'success'
 /** Checks the inputs for one presented task; implemented as a small state machine. */
 export interface Evaluator {
   handle(input: NoteInput): Verdict
-  /** For sequences: how many notes of the current run are already correct. */
-  progress?(): { done: number; total: number }
+  /** For sequences: the correct keys of the current run so far. */
+  progress?(): Progress
+}
+
+export interface Progress {
+  done: number
+  total: number
+  /** Keys already played correctly in this run, for highlighting on the keyboard. */
+  keys: number[]
 }
 
 /** Shown after skipping: keys to highlight plus the spelled notes. */

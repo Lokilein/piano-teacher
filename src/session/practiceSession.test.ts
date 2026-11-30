@@ -120,9 +120,9 @@ describe('PracticeSession with scales', () => {
 
     press(60, 1000)
     press(62, 1500)
-    expect(session.snapshot.progress).toEqual({ done: 2, total: 8 })
+    expect(session.snapshot.progress).toMatchObject({ done: 2, total: 8 })
     press(63, 2000) // wrong note: the run restarts, the clock does not
-    expect(session.snapshot.progress).toEqual({ done: 0, total: 8 })
+    expect(session.snapshot.progress).toMatchObject({ done: 0, total: 8 })
     ;[60, 62, 64, 65, 67, 69, 71, 72].forEach((midi, i) => press(midi, 3000 + i * 100))
     expect(recorded[0]).toMatchObject({ taskId: 'scale:C:major', errors: 1, timeMs: 3700 })
   })

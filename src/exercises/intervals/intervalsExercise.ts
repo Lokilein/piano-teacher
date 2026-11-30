@@ -30,7 +30,7 @@ import {
   selectedDirections,
   selectedKeys,
 } from '../filters'
-import { type ReferenceRule, anyOctaveOf, exactKey, sequenceEvaluator, simultaneousEvaluator } from '../evaluators'
+import { type ReferenceRule, anyOctaveOf, exactKey, chordEvaluator, sequenceEvaluator } from '../evaluators'
 import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, pickRandom } from '../types'
 
 /**
@@ -115,7 +115,7 @@ export const intervalsExercise: Exercise<IntervalTask> = {
       task.kind === 'staff'
         ? exactKey(Math.min(midiOf(task.start), midiOf(task.target)))
         : anyOctaveOf(mod(chroma(task.start) + (task.direction === 'up' ? 0 : -semitones), 12))
-    return simultaneousEvaluator([0, semitones], lowest)
+    return chordEvaluator([0, semitones], lowest)
   },
 
   solution(task): Solution {
