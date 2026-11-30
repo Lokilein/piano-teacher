@@ -50,17 +50,10 @@ export interface Solution {
 
 export type Random = () => number
 
-/**
- * "fromDisplay": time from showing the task to the correct input (the default).
- * "fromLastError": a wrong note restarts the run, and only the successful run is timed.
- */
-export type Timing = 'fromDisplay' | 'fromLastError'
-
 export interface Exercise<T extends Task = Task> {
   category: Category
   /** Used until the user has changed the filters of this category. */
   defaultFilters: ExerciseFilters
-  timing: Timing
   generate(filters: ExerciseFilters): T[]
   present(task: T, random: Random): Prompt
   createEvaluator(task: T, prompt: Prompt): Evaluator

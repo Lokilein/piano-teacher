@@ -37,7 +37,6 @@ export const notesExercise: Exercise<NoteTask> = {
   category: 'notes',
 
   defaultFilters: BASE_FILTERS,
-  timing: 'fromDisplay',
 
   generate(filters: ExerciseFilters): NoteTask[] {
     const tasks = new Map<string, NoteTask>()

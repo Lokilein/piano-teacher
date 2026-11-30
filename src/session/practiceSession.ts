@@ -73,7 +73,6 @@ export class PracticeSession {
     const verdict = this.evaluator.handle(input)
     const progress = this.evaluator.progress?.() ?? null
     if (verdict === 'error') {
-      if (this.exercise().timing === 'fromLastError') this.restartClock(input.time)
       this.update({ errors: this.state.errors + 1, showingError: true, progress })
     } else if (verdict === 'success') {
       this.update({ progress })
@@ -81,16 +80,6 @@ export class PracticeSession {
     } else if (input.type === 'on') {
       this.update({ showingError: false, progress })
     }
-  }
-
-  private exercise(): Exercise {
-    return this.deps.exerciseFor(this.state.task)
-  }
-
-  /** The failed run does not count; the new run is timed from the wrong note on. */
-  private restartClock(time: number): void {
-    this.shownAt = time
-    this.pausedTotal = 0
   }
 
   pause(): void {

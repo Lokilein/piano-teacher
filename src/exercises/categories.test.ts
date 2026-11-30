@@ -42,11 +42,10 @@ describe('scales', () => {
     expect(scalesExercise.present(byName, Math.random)).toMatchObject({ kind: 'scaleName' })
   })
 
-  it('accepts F♯ natural minor upwards and times only the successful run', () => {
+  it('accepts F♯ natural minor upwards', () => {
     const [task] = scalesExercise.generate(filters({ keys: { kind: 'single', keyId: 'F#:minor' } }))
     const evaluator = scalesExercise.createEvaluator(task, scalesExercise.present(task, Math.random))
     expect(playSequence(evaluator, [54, 56, 57, 59, 61, 62, 64, 66]).at(-1)).toBe('success')
-    expect(scalesExercise.timing).toBe('fromLastError')
   })
 
   it('shows the spelled scale as solution', () => {

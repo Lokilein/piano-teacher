@@ -45,7 +45,6 @@ const HIGHEST_ROOT_OCTAVE = 7
 export const chordsExercise: Exercise<ChordTask> = {
   category: 'chords',
   defaultFilters: BASE_FILTERS,
-  timing: 'fromDisplay',
 
   generate(filters: ExerciseFilters): ChordTask[] {
     const tasks: ChordTask[] = []

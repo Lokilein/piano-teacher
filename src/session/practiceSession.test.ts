@@ -101,7 +101,7 @@ describe('PracticeSession', () => {
 })
 
 describe('PracticeSession with scales', () => {
-  it('times only the successful run after a wrong note and reports progress', async () => {
+  it('keeps timing from the display across failed runs, because finding the scale is what counts', async () => {
     const { scalesExercise } = await import('@/exercises')
     let now = 0
     const recorded: AttemptRecord[] = []
@@ -121,9 +121,9 @@ describe('PracticeSession with scales', () => {
     press(60, 1000)
     press(62, 1500)
     expect(session.snapshot.progress).toEqual({ done: 2, total: 8 })
-    press(63, 2000) // wrong: restart, clock restarts here
+    press(63, 2000) // wrong note: the run restarts, the clock does not
     expect(session.snapshot.progress).toEqual({ done: 0, total: 8 })
     ;[60, 62, 64, 65, 67, 69, 71, 72].forEach((midi, i) => press(midi, 3000 + i * 100))
-    expect(recorded[0]).toMatchObject({ taskId: 'scale:C:major', errors: 1, timeMs: 3700 - 2000 })
+    expect(recorded[0]).toMatchObject({ taskId: 'scale:C:major', errors: 1, timeMs: 3700 })
   })
 })

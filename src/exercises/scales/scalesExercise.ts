@@ -33,8 +33,6 @@ export type ScaleTask = Task & {
 export const scalesExercise: Exercise<ScaleTask> = {
   category: 'scales',
   defaultFilters: BASE_FILTERS,
-  // A wrong note restarts the scale; only the successful run is timed.
-  timing: 'fromLastError',
 
   generate(filters: ExerciseFilters): ScaleTask[] {
     const promptKinds: ScaleTask['promptKinds'] = []

@@ -48,7 +48,6 @@ export type IntervalTask = Task & {
 export const intervalsExercise: Exercise<IntervalTask> = {
   category: 'intervals',
   defaultFilters: BASE_FILTERS,
-  timing: 'fromDisplay',
 
   generate(filters: ExerciseFilters): IntervalTask[] {
     const tasks = new Map<string, IntervalTask>()
