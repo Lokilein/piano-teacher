@@ -62,4 +62,10 @@ Keys played on the piano are never echoed. If a piano sends the app's notes back
 
 - `npm run icons` regenerates the PWA icons from `public/favicon.svg`.
 - JSON backup export and import are in the app under "Einstellungen → Daten".
+
+## Third-party content
+
 - Piano samples: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (see `public/samples/LICENSE.txt`).
+- Music fonts embedded by VexFlow: Bravura, Petaluma (Steinberg Media Technologies), Academico and Gonville, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
+- Libraries: Vue, Pinia, Vue Router, VexFlow, Chart.js, vue-chartjs, Workbox (MIT) and Dexie (Apache 2.0). Every build writes their license texts to `dist/licenses.md`.
+- The app icon was made for this project.

@@ -13,7 +13,8 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 8080 },
   // VexFlow embeds its music fonts as data, so its chunk is large by design.
-  build: { chunkSizeWarningLimit: 1100 },
+  // licenses.md lists every bundled library with its license text; it ships with the app.
+  build: { chunkSizeWarningLimit: 1100, license: { fileName: 'licenses.md' } },
   plugins: [
     vue(),
     VitePWA({
