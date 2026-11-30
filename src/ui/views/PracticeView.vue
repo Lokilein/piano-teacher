@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { type Category, type ExerciseFilters, solutionKeys } from '@/exercises'
+import { type Category, type ExerciseFilters, type SelectionMode, programmeById, solutionKeys } from '@/exercises'
 import FilterPanel from '../components/FilterPanel.vue'
 import MixPanel from '../components/MixPanel.vue'
+import ProgrammePanel from '../components/ProgrammePanel.vue'
+import { programmeTitle } from '../programmeText'
 import PianoKeyboard, { type KeyMark } from '../components/PianoKeyboard.vue'
 import PromptView from '../components/PromptView.vue'
 import ResultPanel from '../components/ResultPanel.vue'
@@ -15,8 +17,13 @@ import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 
 const route = useRoute()
-const mode = computed(() => route.params.category as PracticeMode)
-const category = computed(() => (mode.value === 'mix' ? null : (mode.value as Category)))
+/** A ready-made programme, or my own settings of one category or the mix. */
+const programme = computed(() => (route.params.id ? programmeById(String(route.params.id)) : null))
+const mode = computed(() => (route.params.category as PracticeMode | undefined) ?? null)
+const category = computed(() => (mode.value === null || mode.value === 'mix' ? null : (mode.value as Category)))
+const title = computed(() => (programme.value ? programmeTitle(programme.value, settings.naming) : CATEGORY_LABELS[mode.value ?? 'mix']))
+/** The category of the current task is shown when tasks come from several categories. */
+const showsCategory = computed(() => mode.value === 'mix' || (programme.value?.parts.length ?? 0) > 1)
 const practice = usePracticeStore()
 const midi = useMidiStore()
 const { settings } = useSettingsStore()
@@ -24,8 +31,12 @@ const { settings } = useSettingsStore()
 const filters = ref<ExerciseFilters | null>(null)
 const mix = ref<MixSettings | null>(null)
 const allFilters = ref<Record<Category, ExerciseFilters> | null>(null)
+const programmeSelection = ref<SelectionMode>('random')
 
 const taskCount = computed(() => {
+  if (programme.value) {
+    return programme.value.parts.reduce((sum, part) => sum + practice.generateTasks(part.category, part.filters).length, 0)
+  }
   if (category.value && filters.value) return practice.generateTasks(category.value, filters.value).length
   if (mix.value && allFilters.value) return practice.generateMixTasks(mix.value, allFilters.value).length
   return 0
@@ -35,7 +46,9 @@ async function load() {
   practice.stop()
   filters.value = null
   mix.value = null
-  if (category.value) {
+  if (programme.value) {
+    programmeSelection.value = await practice.loadProgrammeSelection()
+  } else if (category.value) {
     filters.value = await practice.loadFilters(category.value)
   } else {
     allFilters.value = await practice.loadAllFilters()
@@ -45,11 +58,12 @@ async function load() {
 
 onMounted(load)
 onBeforeUnmount(() => practice.stop())
-watch(mode, load)
+watch(() => route.fullPath, load)
 
 async function start() {
   if (taskCount.value === 0) return
-  if (category.value && filters.value) await practice.start(category.value, filters.value)
+  if (programme.value) await practice.startProgramme(programme.value, programmeSelection.value)
+  else if (category.value && filters.value) await practice.start(category.value, filters.value)
   else if (mix.value) await practice.startMix(mix.value)
 }
 
@@ -90,9 +104,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <div class="practice">
     <div v-if="!snapshot" class="setup">
       <div class="setup-filters">
-        <h2>{{ CATEGORY_LABELS[mode] }}</h2>
+        <RouterLink to="/" class="back">‹ Übersicht</RouterLink>
+        <h2>{{ title }}</h2>
+        <ProgrammePanel v-if="programme" v-model:selection="programmeSelection" :programme="programme" />
+        <p v-else-if="route.params.id" class="count empty">Dieses Programm gibt es nicht (mehr).</p>
         <FilterPanel
-          v-if="category && filters"
+          v-else-if="category && filters"
           :key="category"
           v-model="filters"
           :category="category"
@@ -110,7 +127,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
     <template v-else>
       <div class="toolbar">
-        <span v-if="mode === 'mix'" class="stat"><strong>{{ CATEGORY_LABELS[snapshot.task.category] }}</strong></span>
+        <span v-if="showsCategory" class="stat"><strong>{{ CATEGORY_LABELS[snapshot.task.category] }}</strong></span>
         <span class="stat">Erledigt: <strong>{{ snapshot.completed }}</strong></span>
         <span v-if="snapshot.prompt.kind !== 'listen'" class="stat">Letzte Zeit: <strong>{{ formatSeconds(snapshot.lastTimeMs) }}</strong></span>
         <span class="stat">Fehler: <strong>{{ snapshot.errors }}</strong></span>
@@ -177,6 +194,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .setup-filters {
   overflow-y: auto;
   padding-right: 0.5rem;
+}
+.back {
+  color: var(--accent);
+  text-decoration: none;
 }
 .setup-filters h2 {
   margin: 0 0 0.5rem;

@@ -21,6 +21,8 @@ export interface AppSettings {
   trendsRandomOnly: boolean
   /** Play the solution (and my own answer) as soon as the result page appears. */
   autoPlaySolution: boolean
+  /** The key last chosen in the learning path on the start page. */
+  pathKeyId: string
 }
 
 const DEFAULTS: AppSettings = {
@@ -33,6 +35,7 @@ const DEFAULTS: AppSettings = {
   errorWindow: DEFAULT_PROBLEM_POLICY.errorWindow,
   trendsRandomOnly: true,
   autoPlaySolution: true,
+  pathKeyId: 'C:major',
 }
 
 const STORAGE_KEY = 'app'

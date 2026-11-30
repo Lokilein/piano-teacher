@@ -3,6 +3,8 @@
 A private practice app that runs in the browser. It quizzes notes, scales, chords and intervals on a digital piano connected via USB MIDI (Web MIDI API).
 The user interface is in German.
 
+The start page offers ready-made programmes: a learning path through the circle of fifths (per key: notes, scale, primary triads, inversions, all degrees, intervals, everything mixed, plus reviews) and an ear-training path in 13 levels. Under "Eigene Einstellungen" every category can be configured freely.
+
 With the query type "Hören" (ear training) every category can also be practised by ear: the app plays the task, you play it back. Ear training is not timed; it counts right or wrong and is evaluated separately.
 
 Every attempt is timed and stored on the device only (IndexedDB). The statistics page ("Auswertung") shows per category the median of the latest practice day against overall, the median per practice day, the change per task, the slowest and fastest tasks, error rates, problem cases and a keyboard heatmap of reaction times.

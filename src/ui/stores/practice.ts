@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import {
   type Category,
   type ExerciseFilters,
+  type Programme,
   type Prompt,
   type SelectionMode,
   type Task,
@@ -26,6 +27,7 @@ export interface MixSettings {
 export const DEFAULT_MIX: MixSettings = { categories: [...CATEGORIES], selection: 'random' }
 
 const settingsKey = (mode: PracticeMode) => `filters:${mode}`
+const PROGRAMME_SELECTION_KEY = 'programme-selection'
 
 /** Silence between the solution and my own answer, so the two are heard as separate. */
 const ANSWER_PAUSE_MS = 700
@@ -84,6 +86,22 @@ export const usePracticeStore = defineStore('practice', () => {
   async function startMix(mix: MixSettings) {
     await storage.settings.put(settingsKey('mix'), plainCopy(mix))
     await run(generateMixTasks(mix, await loadAllFilters()), mix.selection, mix.categories)
+  }
+
+  async function loadProgrammeSelection(): Promise<SelectionMode> {
+    return (await storage.settings.get<SelectionMode>(PROGRAMME_SELECTION_KEY)) ?? 'random'
+  }
+
+  /** A programme brings its own filters; only how tasks are chosen is up to me. */
+  async function startProgramme(programme: Programme, selection: SelectionMode) {
+    await storage.settings.put(PROGRAMME_SELECTION_KEY, selection)
+    const tasks = programme.parts.flatMap((part) => generateTasks(part.category, { ...part.filters, selection }))
+    await run(tasks, selection, [...new Set(programme.parts.map((part) => part.category))])
+  }
+
+  /** "Anpassen": a programme's filters become my own filters of that category. */
+  async function adoptFilters(category: Category, filters: ExerciseFilters) {
+    await storage.settings.put(settingsKey(category), plainCopy(filters))
   }
 
   async function run(tasks: Task[], selection: SelectionMode, categories: Category[]) {
@@ -191,6 +209,9 @@ export const usePracticeStore = defineStore('practice', () => {
     generateMixTasks,
     start,
     startMix,
+    loadProgrammeSelection,
+    startProgramme,
+    adoptFilters,
     stop,
     pause: () => session?.pause(),
     resume: () => session?.resume(),
