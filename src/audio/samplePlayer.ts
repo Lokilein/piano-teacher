@@ -19,7 +19,8 @@ export function velocityGain(velocity: number): number {
   return Math.pow(Math.min(127, Math.max(1, velocity)) / 127, 1.6)
 }
 
-const RELEASE_SECONDS = 0.12
+/** Like a damper settling on the string: soft, not cut off. */
+const RELEASE_SECONDS = 0.35
 const MASTER_GAIN = 0.8
 
 interface Voice {

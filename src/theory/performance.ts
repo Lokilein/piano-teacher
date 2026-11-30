@@ -16,15 +16,19 @@ export const CHORD_STYLES: readonly ChordStyle[] = ['together', 'broken', 'toget
 
 export const DEFAULT_VELOCITY = 80
 /** One step of a melody (a scale note); slow enough to follow every note. */
-export const STEP_MS = 550
-const NOTE_RATIO = 0.9
-const BLOCK_CHORD_MS = 1400
+export const STEP_MS = 650
+/** Almost legato, but each note still starts audibly. */
+const NOTE_RATIO = 0.95
+/** The last note (or a single one) rings out, so it can be heard clearly. */
+export const LAST_NOTE_MS = 1500
+const BLOCK_CHORD_MS = 2000
 /** Silence between the block chord and its arpeggio, so both are heard separately. */
 const BREAK_MS = 400
 
 /** Steps one after another; the keys within a step sound together. */
 export function performSteps(steps: readonly (readonly number[])[], stepMs = STEP_MS): TimedNote[] {
-  return steps.flatMap((keys, i) => keys.map((midi) => note(midi, i * stepMs, stepMs * NOTE_RATIO)))
+  const last = steps.length - 1
+  return steps.flatMap((keys, i) => keys.map((midi) => note(midi, i * stepMs, i === last ? LAST_NOTE_MS : stepMs * NOTE_RATIO)))
 }
 
 /** A chord in the given style. The broken notes ring on until the end, like with the pedal. */
@@ -33,7 +37,7 @@ export function performChord(keys: readonly number[], style: ChordStyle): TimedN
   const block = sorted.map((midi) => note(midi, 0, BLOCK_CHORD_MS))
   if (style === 'together') return block
   const offset = style === 'togetherThenBroken' ? BLOCK_CHORD_MS + BREAK_MS : 0
-  const end = offset + sorted.length * STEP_MS + STEP_MS
+  const end = offset + (sorted.length - 1) * STEP_MS + LAST_NOTE_MS
   const broken = sorted.map((midi, i) => note(midi, offset + i * STEP_MS, end - offset - i * STEP_MS))
   return style === 'broken' ? broken : [...block, ...broken]
 }

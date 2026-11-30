@@ -1,6 +1,9 @@
 import { Sequencer } from './sequencer'
 import { type NoteSink, type SoundNote, type Timers, browserTimers } from './types'
 
+/** A quick tap on the screen still sounds like a note, not a click. */
+export const MIN_SCREEN_NOTE_MS = 800
+
 /**
  * The app's single sound output. With the piano connected everything sounds on the
  * piano (MIDI-Out), otherwise on the tablet. Keys played on the piano are never
@@ -10,10 +13,13 @@ export class SoundOutput {
   private external: NoteSink | null = null
   private readonly sequencer: Sequencer
   private readonly listeners = new Set<(playing: boolean) => void>()
+  private readonly keysDown = new Map<number, number>()
+  private readonly pendingReleases = new Map<number, unknown>()
 
   constructor(
     private readonly speaker: NoteSink,
-    timers: Timers = browserTimers,
+    private readonly timers: Timers = browserTimers,
+    private readonly now: () => number = () => performance.now(),
   ) {
     this.sequencer = new Sequencer(() => this.sink, timers)
   }
@@ -54,10 +60,32 @@ export class SoundOutput {
   /** A key on the on-screen keyboard: sounds right away and cuts off a running replay. */
   keyDown(midi: number, velocity: number): void {
     this.stop()
+    this.releaseNow(midi)
+    this.keysDown.set(midi, this.now())
     this.sink.noteOn(midi, velocity)
   }
 
   keyUp(midi: number): void {
+    const pressedAt = this.keysDown.get(midi)
+    if (pressedAt === undefined) return
+    this.keysDown.delete(midi)
+    const remaining = pressedAt + MIN_SCREEN_NOTE_MS - this.now()
+    if (remaining <= 0) {
+      this.sink.noteOff(midi)
+      return
+    }
+    this.pendingReleases.set(
+      midi,
+      this.timers.set(() => this.releaseNow(midi), remaining),
+    )
+  }
+
+  /** Ends a key that still rings after a short tap, e.g. before it is pressed again. */
+  private releaseNow(midi: number): void {
+    const pending = this.pendingReleases.get(midi)
+    if (pending === undefined) return
+    this.timers.clear(pending)
+    this.pendingReleases.delete(midi)
     this.sink.noteOff(midi)
   }
 

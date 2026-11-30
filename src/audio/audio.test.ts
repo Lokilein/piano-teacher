@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SAMPLE_KEYS, Sequencer, SoundOutput, nearestSample, sampleFileName, velocityGain, type NoteSink, type Timers } from './index'
+import { MIN_SCREEN_NOTE_MS, SAMPLE_KEYS, Sequencer, SoundOutput, nearestSample, sampleFileName, velocityGain, type NoteSink, type Timers } from './index'
 
 /** Timers that run only when the test advances the clock. */
 function fakeTimers() {
@@ -24,7 +24,7 @@ function fakeTimers() {
     }
     now = target
   }
-  return { timers, advance }
+  return { timers, advance, now: () => now }
 }
 
 function recordingSink() {
@@ -97,14 +97,32 @@ describe('SoundOutput', () => {
   it('uses the piano when connected, otherwise the speaker', () => {
     const speaker = recordingSink()
     const piano = recordingSink()
-    const output = new SoundOutput(speaker.sink, fakeTimers().timers)
+    const clock = fakeTimers()
+    const output = new SoundOutput(speaker.sink, clock.timers, clock.now)
     output.keyDown(60, 80)
     output.setExternal(piano.sink)
     output.keyDown(62, 80)
+    clock.advance(MIN_SCREEN_NOTE_MS)
     output.keyUp(62)
     expect(speaker.log).toEqual(['on 60 80'])
     expect(piano.log).toEqual(['on 62 80', 'off 62'])
     expect(output.usesPiano).toBe(true)
+  })
+
+  it('lets a quick tap on the screen ring for a moment, but not into the next press', () => {
+    const clock = fakeTimers()
+    const { sink, log } = recordingSink()
+    const output = new SoundOutput(sink, clock.timers, clock.now)
+    output.keyDown(60, 80)
+    clock.advance(50)
+    output.keyUp(60)
+    expect(log).toEqual(['on 60 80'])
+    clock.advance(MIN_SCREEN_NOTE_MS)
+    expect(log).toEqual(['on 60 80', 'off 60'])
+    output.keyDown(60, 80)
+    output.keyUp(60)
+    output.keyDown(60, 80) // pressed again while still ringing: released first
+    expect(log.slice(2)).toEqual(['on 60 80', 'off 60', 'on 60 80'])
   })
 
   it('reports when it starts and stops playing', async () => {
