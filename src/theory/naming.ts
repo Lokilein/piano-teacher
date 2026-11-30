@@ -1,7 +1,7 @@
 import { type ChordQuality, type Degree, type DegreeChordKind, type Inversion, romanNumeral } from './chords'
 import type { IntervalName } from './intervals'
 import type { Key } from './keys'
-import type { Pitch, PitchClass } from './pitch'
+import { type Pitch, type PitchClass, diatonicIndex, midiOf } from './pitch'
 
 export type NamingSystem = 'german' | 'english'
 
@@ -131,4 +131,24 @@ export function chordName(root: PitchClass, quality: ChordQuality, inversion: In
 /** "Stufe II in C-Dur". */
 export function degreeName(degree: Degree, key: Key, system: NamingSystem): string {
   return `Stufe ${romanNumeral(degree)} in ${keyName(key, system)}`
+}
+
+const INTERVAL_BASE_NAMES = ['Prime', 'Sekunde', 'Terz', 'Quarte', 'Quinte', 'Sexte', 'Septime', 'Oktave']
+/** Semitones of the reference size: perfect for prime, fourth, fifth, octave; major for the others. */
+const REFERENCE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12]
+const PERFECT_STEPS = new Set([0, 3, 4, 7])
+
+/**
+ * The spelled interval between two notes, e.g. "große Terz" (C–E) or
+ * "verminderte Quinte" (H–F). Letters decide the number, semitones the size.
+ */
+export function spelledIntervalName(lower: Pitch, upper: Pitch): string {
+  const steps = diatonicIndex(upper) - diatonicIndex(lower)
+  if (steps < 0 || steps > 7) return `${steps + 1}. Stufe`
+  const deviation = midiOf(upper) - midiOf(lower) - REFERENCE_SEMITONES[steps]
+  const sizes = PERFECT_STEPS.has(steps)
+    ? { [-1]: 'verminderte', 0: 'reine', 1: 'übermäßige' }
+    : { [-2]: 'verminderte', [-1]: 'kleine', 0: 'große', 1: 'übermäßige' }
+  const size = (sizes as Record<number, string>)[deviation]
+  return size ? `${size} ${INTERVAL_BASE_NAMES[steps]}` : INTERVAL_BASE_NAMES[steps]
 }

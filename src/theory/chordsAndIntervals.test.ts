@@ -13,6 +13,7 @@ import {
   parseKeyId,
   pitchClassName,
   pitchName,
+  spelledIntervalName,
   chordVoicing,
   intervalSemitones,
   midiOf,
@@ -135,5 +136,16 @@ describe('seventh chords, diminished triads and scale degrees', () => {
     expect(sus('sus4')).toBe('sus4 sus4 sus4 – sus4 sus4 –')
     expect(sus('sus2')).toBe('sus2 sus2 – sus2 sus2 sus2 –')
     for (const key of ALL_KEYS) expect(diatonicChord(key, 1, 'sus4')).not.toBeNull()
+  })
+
+  it('names the interval between any two notes from letters and semitones', () => {
+    const between = (a: string, b: string) => spelledIntervalName(parsePitch(a), parsePitch(b))
+    expect(between('C4', 'E4')).toBe('große Terz')
+    expect(between('E4', 'G4')).toBe('kleine Terz')
+    expect(between('B3', 'F4')).toBe('verminderte Quinte')
+    expect(between('F4', 'B4')).toBe('übermäßige Quarte')
+    expect(between('G4', 'C5')).toBe('reine Quarte')
+    expect(between('C4', 'C5')).toBe('reine Oktave')
+    expect(between('C4', 'Bb4')).toBe('kleine Septime')
   })
 })
