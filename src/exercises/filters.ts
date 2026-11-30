@@ -57,6 +57,11 @@ export interface ExerciseFilters {
   earOctave: EarOctave
   /** Show the note to start from (scales, chords, intervals). */
   earHint: boolean
+  /**
+   * Notes by ear: play the tonic of the key first. Without it, naming a single
+   * note needs absolute pitch; with it, it is relative hearing.
+   */
+  earReference: boolean
   /** Ear training, chords: how the chord is played to me. */
   chordStyle: ChordStyle
 }
@@ -78,6 +83,7 @@ export const BASE_FILTERS: ExerciseFilters = {
   playMode: 'melodic',
   earOctave: 'any',
   earHint: true,
+  earReference: true,
   chordStyle: 'togetherThenBroken',
 }
 

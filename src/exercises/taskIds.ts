@@ -30,6 +30,8 @@ import { EAR_PREFIX, isEarTaskId } from './types'
 export type TaskDescription = TaskKind & {
   /** Ear training: the task was heard, not read. */
   ear?: boolean
+  /** Ear training, notes: the tonic was played first. */
+  reference?: boolean
 }
 
 type TaskKind =
@@ -60,14 +62,15 @@ export function parseTaskId(id: string): TaskDescription | null {
   try {
     if (!isEarTaskId(id)) return parse(id.split(':'))
     const parts = id.slice(EAR_PREFIX.length).split(':')
-    const task = parts[0] === 'note' ? parseEarNote(parts[1]) : parse(parts)
+    if (parts[0] === 'note') return { ...parseEarNote(parts[1]), ear: true, ...(parts[2] === 'ref' ? { reference: true } : {}) }
+    const task = parse(parts)
     return task && { ...task, ear: true }
   } catch {
     return null
   }
 }
 
-/** "ear:note:C" (any octave) or "ear:note:C4" (exact key) – heard notes have no clef. */
+/** "ear:note:C" (any octave) or "ear:note:C4" (exact key), ":ref" with reference tone – heard notes have no clef. */
 function parseEarNote(id: string): TaskKind {
   if (!/\d$/.test(id)) return { category: 'notes', pitchClass: parsePitchClass(id) }
   const pitch = parsePitch(id)

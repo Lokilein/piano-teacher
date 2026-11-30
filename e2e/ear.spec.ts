@@ -11,6 +11,8 @@ async function startEarMiddleC(page: Page) {
   await page.goto('/#/practice/notes')
   await openRow(page, 'Abfrageart')
   await page.getByRole('radio', { name: 'Hören' }).click()
+  await openRow(page, 'Bezugston')
+  await page.getByRole('radio', { name: 'Ohne (absolutes Hören)' }).click()
   await openRow(page, 'Oktave')
   await page.getByRole('radio', { name: 'Genau die gehörte Taste' }).click()
   await openRow(page, 'Schlüssel')
@@ -43,6 +45,19 @@ test('plays the note, replays it after a mistake and counts only right or wrong'
 
   await playNote(page, 60)
   await expect(page.locator('.result .heading')).toHaveText('Richtig – nach 1 Fehlversuch')
+})
+
+test('plays the tonic of the key as reference tone before the note', async ({ page }) => {
+  await page.goto('/#/practice/notes')
+  await openRow(page, 'Abfrageart')
+  await page.getByRole('radio', { name: 'Hören' }).click()
+  await openRow(page, 'Tonarten')
+  await page.getByRole('radio', { name: 'Einzelne Tonart' }).click()
+  await page.getByRole('radio', { name: 'G-Dur' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.getByText('Bezugston: G (zuerst gespielt)')).toBeVisible()
+  await expect.poll(async () => (await heardKeys(page)).length, { timeout: 6000 }).toBe(2)
+  expect((await heardKeys(page))[0] % 12).toBe(7)
 })
 
 test('heard tasks show up apart from the times in the statistics', async ({ page }) => {

@@ -17,7 +17,8 @@ const CLEF_SHORT = { treble: 'Violin', bass: 'Bass' } as const
 export function taskTitle(taskId: string, naming: NamingSystem): string {
   const task = parseTaskId(taskId)
   if (!task) return taskId
-  return task.ear ? `${title(task, naming)} (Gehör)` : title(task, naming)
+  if (!task.ear) return title(task, naming)
+  return `${title(task, naming)} (Gehör${task.reference ? ', mit Bezugston' : ''})`
 }
 
 function title(task: TaskDescription, naming: NamingSystem): string {

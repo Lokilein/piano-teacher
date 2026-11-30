@@ -54,6 +54,7 @@ export const PROMPT_LABELS: Record<Category, Record<PromptFilter, string>> = {
 
 export const EAR_OCTAVE_LABELS: Record<EarOctave, string> = { any: 'Beliebige Oktave', exact: 'Genau die gehörte Taste' }
 export const EAR_HINT_LABELS = { true: 'Startton anzeigen', false: 'Nur hören' } as const
+export const EAR_REFERENCE_LABELS = { true: 'Erst den Grundton der Tonart', false: 'Ohne (absolutes Hören)' } as const
 export const CHORD_STYLE_LABELS: Record<ChordStyle, string> = {
   together: 'Zusammen',
   broken: 'Gebrochen',

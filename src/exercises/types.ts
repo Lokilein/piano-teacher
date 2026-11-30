@@ -43,7 +43,8 @@ export type Prompt =
 
 /** The note to start from, so only the rest has to be found by ear. */
 export interface ListenHint {
-  role: 'start' | 'lowest'
+  /** "reference": the tonic played before the task. */
+  role: 'start' | 'lowest' | 'reference'
   pitchClass: PitchClass
 }
 

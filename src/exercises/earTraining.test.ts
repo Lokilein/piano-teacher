@@ -19,6 +19,7 @@ const ear = (changes: Partial<ExerciseFilters> = {}): ExerciseFilters => ({
   ...BASE_FILTERS,
   prompt: 'ear',
   keys: { kind: 'single', keyId: 'C:major' },
+  earReference: false,
   ...changes,
 })
 
@@ -69,6 +70,22 @@ describe('ear training: notes', () => {
     const ids = tasks.map((t) => t.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.filter((id) => id.startsWith('ear:note:F#4') || id.startsWith('ear:note:Gb4'))).toEqual(['ear:note:F#4'])
+  })
+
+  it('plays the tonic first as a reference tone and keeps such tasks apart', () => {
+    const tasks = notesExercise.generate(ear({ keys: { kind: 'single', keyId: 'G:major' }, earReference: true, clef: 'treble' }))
+    expect(tasks.every((t) => t.id.endsWith(':ref'))).toBe(true)
+    const e = tasks.find((t) => t.id === 'ear:note:E:ref')!
+    const prompt = notesExercise.present(e, Math.random)
+    if (prompt.kind !== 'listen') throw new Error('expected listen')
+    expect(prompt.hint).toEqual({ role: 'reference', pitchClass: { letter: 'G', accidental: 0 } })
+    const [reference, target] = prompt.performance
+    expect(reference.midi % 12).toBe(7) // G
+    expect(target.midi - reference.midi).toBe(9) // E is a major sixth above the G below it
+    expect(target.startMs).toBeGreaterThan(reference.startMs + reference.durationMs)
+    // Only the heard note is the answer, not the reference.
+    expect(heardKeys(prompt)).toEqual([[target.midi]])
+    expect(parseTaskId('ear:note:E:ref')).toMatchObject({ ear: true, reference: true })
   })
 
   it('does not create reading tasks in ear mode and vice versa', () => {

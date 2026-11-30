@@ -1,4 +1,4 @@
-import { type ChordStyle, type Key, type Pitch, type PitchClass, midiOf, performChord, performSteps } from '@/theory'
+import { type ChordStyle, type Key, type Pitch, type PitchClass, type TimedNote, delayed, midiOf, performChord, performSteps, performanceLength } from '@/theory'
 import type { Category, ListenHint, Prompt } from './types'
 
 /**
@@ -12,10 +12,26 @@ export function listenPrompt(
   key: Key,
   hint: ListenHint | null,
   chordStyle: ChordStyle = 'together',
+  reference: number | null = null,
 ): Prompt {
   const keys = steps.map((step) => step.map(midiOf))
-  const performance = keys.length === 1 && keys[0].length > 1 ? performChord(keys[0], chordStyle) : performSteps(keys)
-  return { kind: 'listen', category, steps, performance, hint, key }
+  const task = keys.length === 1 && keys[0].length > 1 ? performChord(keys[0], chordStyle) : performSteps(keys)
+  return { kind: 'listen', category, steps, performance: withReference(task, reference), hint, key }
+}
+
+/** Silence after the reference tone, so it is not heard as part of the task. */
+const REFERENCE_PAUSE_MS = 500
+
+function withReference(task: TimedNote[], reference: number | null): TimedNote[] {
+  if (reference === null) return task
+  const lead = performSteps([[reference]])
+  return [...lead, ...delayed(task, performanceLength(lead) + REFERENCE_PAUSE_MS)]
+}
+
+/** The tonic at or below the key, within an octave – close enough to relate the two. */
+export function referenceKeyBelow(midi: number, tonic: PitchClass): number {
+  const tonicChroma = ((midiOf({ ...tonic, octave: 4 }) % 12) + 12) % 12
+  return midi - ((((midi - tonicChroma) % 12) + 12) % 12)
 }
 
 export function listenHint(enabled: boolean, role: ListenHint['role'], pitchClass: PitchClass): ListenHint | null {

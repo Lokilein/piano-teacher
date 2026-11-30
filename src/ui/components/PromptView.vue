@@ -14,11 +14,11 @@ const LISTEN_TITLES: Record<Category, string> = {
   intervals: 'Welches Intervall?',
 }
 /** Scales start on the tonic, a chord is found from its lowest note. */
-const HINT_ROLES: Record<Category, Record<'start' | 'lowest', string>> = {
-  notes: { start: 'Start', lowest: 'Tiefster Ton' },
-  scales: { start: 'Grundton', lowest: 'Grundton' },
-  chords: { start: 'Start', lowest: 'Tiefster Ton' },
-  intervals: { start: 'Startton', lowest: 'Tiefster Ton' },
+const HINT_ROLES: Record<Category, Record<'start' | 'lowest' | 'reference', string>> = {
+  notes: { start: 'Start', lowest: 'Tiefster Ton', reference: 'Bezugston' },
+  scales: { start: 'Grundton', lowest: 'Grundton', reference: 'Bezugston' },
+  chords: { start: 'Start', lowest: 'Tiefster Ton', reference: 'Bezugston' },
+  intervals: { start: 'Startton', lowest: 'Tiefster Ton', reference: 'Bezugston' },
 }
 
 const props = withDefaults(defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean }>(), { playing: false })
@@ -58,7 +58,7 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
         sub: `${p.direction === 'up' ? 'aufwärts' : 'abwärts'} von ${pitchClassName(p.start, naming)}`,
       }
     case 'listen': {
-      const hint = p.hint && `${HINT_ROLES[p.category][p.hint.role]}: ${pitchClassName(p.hint.pitchClass, naming)}`
+      const hint = p.hint && `${HINT_ROLES[p.category][p.hint.role]}: ${pitchClassName(p.hint.pitchClass, naming)}${p.hint.role === 'reference' ? ' (zuerst gespielt)' : ''}`
       return { main: LISTEN_TITLES[p.category], sub: hint ?? undefined }
     }
     default:

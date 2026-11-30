@@ -25,7 +25,7 @@ import {
   selectedKeys,
 } from '../filters'
 import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, EAR_PREFIX, pickRandom } from '../types'
-import { listenPrompt, listenedSteps } from '../listening'
+import { listenHint, listenPrompt, listenedSteps, referenceKeyBelow } from '../listening'
 
 /**
  * A single note, either on the staff (only that exact key counts) or as a name
@@ -39,7 +39,7 @@ export type NoteTask = Task & { category: 'notes'; keyIds: string[] } & (
      * Ear training: one of `keys` is played. With "any octave" all keys of one pitch
      * class form one task, otherwise each key is a task of its own.
      */
-    | { kind: 'ear'; keys: number[]; exact: boolean }
+    | { kind: 'ear'; keys: number[]; exact: boolean; reference: boolean }
   )
 
 export const notesExercise: Exercise<NoteTask> = {
@@ -74,7 +74,10 @@ export const notesExercise: Exercise<NoteTask> = {
   present(task, random): Prompt {
     if (task.kind === 'ear') {
       const key = parseKeyId(pickRandom(task.keyIds, random))
-      return listenPrompt('notes', [[spellInKey(pickRandom(task.keys, random), key)]], key, null)
+      const midi = pickRandom(task.keys, random)
+      const reference = task.reference ? referenceKeyBelow(midi, key.tonic) : null
+      const hint = listenHint(task.reference, 'reference', key.tonic)
+      return listenPrompt('notes', [[spellInKey(midi, key)]], key, hint, 'together', reference)
     }
     if (task.kind === 'name') return { kind: 'noteName', pitchClass: task.pitchClass }
     return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.keyIds, random)), chords: [[task.pitch]] }
@@ -132,8 +135,9 @@ function generateEar(filters: ExerciseFilters): NoteTask[] {
         if (!isInRange(pitch, clef, filters.range)) continue
         const midi = midiOf(pitch)
         const neutral = spellInKey(midi, C_MAJOR)
-        const id = `${EAR_PREFIX}note:${exact ? pitchId(neutral) : pitchClassId(neutral)}`
-        const task = tasks.get(id) ?? { id, category: 'notes', kind: 'ear', keys: [], exact, keyIds: [] }
+        // With a reference tone the task is far easier, so it is a task of its own.
+        const id = `${EAR_PREFIX}note:${exact ? pitchId(neutral) : pitchClassId(neutral)}${filters.earReference ? ':ref' : ''}`
+        const task = tasks.get(id) ?? { id, category: 'notes', kind: 'ear', keys: [], exact, reference: filters.earReference, keyIds: [] }
         if (!task.keys.includes(midi)) task.keys.push(midi)
         if (!task.keyIds.includes(keyId(key))) task.keyIds.push(keyId(key))
         tasks.set(id, task)

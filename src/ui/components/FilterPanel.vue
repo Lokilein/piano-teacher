@@ -37,6 +37,7 @@ import {
   CHORD_STYLE_LABELS,
   CLEF_LABELS,
   EAR_HINT_LABELS,
+  EAR_REFERENCE_LABELS,
   EAR_OCTAVE_LABELS,
   DEGREE_PROMPT_LABELS,
   DIRECTION_LABELS,
@@ -75,6 +76,7 @@ type SectionId =
   | 'prompt'
   | 'earOctave'
   | 'earHint'
+  | 'earReference'
   | 'chordStyle'
   | 'clef'
   | 'range'
@@ -83,7 +85,7 @@ type SectionId =
 
 /** Which filters apply to which category, in display order. */
 const SECTIONS: Record<Category, SectionId[]> = {
-  notes: ['keys', 'prompt', 'earOctave', 'clef', 'range', 'selection', 'presets'],
+  notes: ['keys', 'prompt', 'earReference', 'earOctave', 'clef', 'range', 'selection', 'presets'],
   scales: ['keys', 'modes', 'prompt', 'earHint', 'clef', 'range', 'selection', 'presets'],
   chords: [
     'keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'chordStyle', 'earOctave', 'earHint',
@@ -96,7 +98,7 @@ const SECTIONS: Record<Category, SectionId[]> = {
 }
 
 /** Rows that only matter for ear training, and rows that only matter for reading. */
-const EAR_ONLY: SectionId[] = ['earOctave', 'earHint', 'chordStyle']
+const EAR_ONLY: SectionId[] = ['earOctave', 'earHint', 'earReference', 'chordStyle']
 const NOT_BY_EAR: SectionId[] = ['degreePrompts']
 
 /** Only one row is open at a time, so the list stays short. */
@@ -125,6 +127,7 @@ const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
 const playModeOptions = options<PlayMode>(PLAY_MODE_LABELS)
 const earOctaveOptions = options<EarOctave>(EAR_OCTAVE_LABELS)
 const earHintOptions = [true, false].map((value) => ({ value, label: EAR_HINT_LABELS[`${value}`] }))
+const earReferenceOptions = [true, false].map((value) => ({ value, label: EAR_REFERENCE_LABELS[`${value}`] }))
 const chordStyleOptions = options<ChordStyle>(CHORD_STYLE_LABELS)
 /** What the hint shows depends on the category. */
 const hintTarget = computed(() =>
@@ -358,6 +361,20 @@ onMounted(loadPresets)
     >
       <ChoiceChips v-model="filters.chordStyle" :options="chordStyleOptions" />
       <span class="hint">Nachspielen darfst du immer zusammen oder gebrochen.</span>
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('earReference')"
+      title="Bezugston"
+      :summary="EAR_REFERENCE_LABELS[`${filters.earReference}`]"
+      :open="openSection === 'earReference'"
+      @toggle="toggle('earReference')"
+    >
+      <ChoiceChips v-model="filters.earReference" :options="earReferenceOptions" />
+      <span class="hint">
+        Mit Bezugston hörst du den Ton im Verhältnis zum Grundton – so lernt man Hören. Ohne braucht es absolutes
+        Gehör, das ist die schwerste Stufe.
+      </span>
     </FilterSection>
 
     <FilterSection
