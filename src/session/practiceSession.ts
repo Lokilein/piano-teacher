@@ -32,8 +32,12 @@ export type Outcome = 'correct' | 'gaveUp' | 'skipped'
 export interface Result {
   outcome: Outcome
   solution: Solution
-  /** Only for "correct". */
+  /** Only for "correct" and not for ear training, which is not timed. */
   timeMs: number | null
+  /** Ear training: only right or wrong counts. */
+  ear: boolean
+  /** Wrong presses before the outcome. */
+  errors: number
   /** Keys that solved the task – shown instead of the textbook octave. */
   playedKeys: number[]
   /** The last run was played on the piano and can be replayed ("Meine Antwort"). */
@@ -54,6 +58,11 @@ export interface SessionSnapshot {
   progress: Progress | null
   lastTimeMs: number | null
   completed: number
+  /**
+   * Ear training: counts the requests to play the task again after a mistake;
+   * the UI plays it whenever the number grows.
+   */
+  listenAgain: number
 }
 
 export interface SessionDependencies {
@@ -121,7 +130,8 @@ export class PracticeSession {
     const progress = this.evaluator.progress?.() ?? null
     if (verdict === 'error') {
       this.recording.restartRun(input.type === 'on', input.type === 'on' && (progress?.keys.includes(input.midi) ?? false))
-      this.update({ errors: this.state.errors + 1, showingError: true, progress })
+      const listenAgain = this.state.listenAgain + (this.isEar ? 1 : 0)
+      this.update({ errors: this.state.errors + 1, showingError: true, progress, listenAgain })
     } else if (verdict === 'success') {
       this.recording.finish(input.time)
       this.update({ progress })
@@ -166,13 +176,20 @@ export class PracticeSession {
     if (this.state.phase === 'result') this.next()
   }
 
+  private get isEar(): boolean {
+    return this.state.prompt.kind === 'listen'
+  }
+
   private isOpen(): boolean {
     return this.state.phase === 'running' || this.state.phase === 'paused'
   }
 
-  private succeed(timeMs: number, playedKeys: number[]): void {
+  private succeed(measured: number, playedKeys: number[]): void {
+    // Ear training is about hearing right, not about speed.
+    const timeMs = this.isEar ? null : measured
     this.store({ timeMs, gaveUp: false })
-    this.state = { ...this.state, showingError: false, lastTimeMs: timeMs, completed: this.state.completed + 1 }
+    const lastTimeMs = timeMs ?? this.state.lastTimeMs
+    this.state = { ...this.state, showingError: false, lastTimeMs, completed: this.state.completed + 1 }
     if (this.deps.showResult ?? true) {
       this.showResult('correct', timeMs, playedKeys)
       return
@@ -188,7 +205,8 @@ export class PracticeSession {
     const solution = inOctaveOf(this.deps.exerciseFor(task).solution(task, prompt), playedKeys)
     this.resultShownAt = this.deps.now()
     const hasOwnAnswer = this.recording.hasPianoAnswer
-    this.update({ phase: 'result', showingError: false, result: { outcome, solution, timeMs, playedKeys, hasOwnAnswer } })
+    const result: Result = { outcome, solution, timeMs, playedKeys, hasOwnAnswer, ear: this.isEar, errors: this.state.errors }
+    this.update({ phase: 'result', showingError: false, result })
   }
 
   /** The keys that solved the task: the completed run, or the keys held together. */
@@ -233,6 +251,7 @@ export class PracticeSession {
       progress: this.evaluator.progress?.() ?? null,
       lastTimeMs,
       completed,
+      listenAgain: 0,
     }
     this.emit()
   }

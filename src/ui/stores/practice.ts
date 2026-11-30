@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import {
   type Category,
   type ExerciseFilters,
+  type Prompt,
   type SelectionMode,
   type Task,
   CATEGORIES,
@@ -28,6 +29,10 @@ const settingsKey = (mode: PracticeMode) => `filters:${mode}`
 
 /** Silence between the solution and my own answer, so the two are heard as separate. */
 const ANSWER_PAUSE_MS = 700
+/** Ear training: a short silence before a new task, so it is not heard as part of the last. */
+const NEW_TASK_DELAY_MS = 400
+/** Ear training: after a mistake the task is played again, unless I keep playing. */
+const REPLAY_DELAY_MS = 900
 
 export type Playback = 'solution' | 'answer' | 'both'
 
@@ -42,6 +47,7 @@ export const usePracticeStore = defineStore('practice', () => {
   sound.onPlayingChange((value) => (playing.value = value))
   /** Every new playback or stop increments it, so an older playback does not continue. */
   let playbackId = 0
+  let pendingPlayback: ReturnType<typeof setTimeout> | null = null
 
   function defaultFilters(category: Category): ExerciseFilters {
     return plainCopy(exerciseFor(category).defaultFilters)
@@ -96,22 +102,55 @@ export const usePracticeStore = defineStore('practice', () => {
       showResult: useSettingsStore().settings.showResult,
     })
     const current = session
-    let previousPhase: SessionPhase | null = null
+    let previous: SessionSnapshot | null = null
     cleanup = [
+      // Registered before the session: a key cancels a pending replay, but not the one its own mistake asks for.
+      inputHub.subscribe((event) => {
+        if (event.type === 'on' && snapshot.value?.phase === 'running') stopSound()
+      }),
       current.subscribe((s) => {
         snapshot.value = s
-        if (s.phase === 'result' && previousPhase !== 'result' && useSettingsStore().settings.autoPlaySolution) void play('both')
-        else if (s.phase !== 'result' && previousPhase === 'result') stopSound()
-        previousPhase = s.phase
+        onSnapshot(s, previous)
+        previous = s
       }),
       inputHub.subscribe((event) => current.handleInput(event)),
     ]
     void wakeLock.enable()
   }
 
+  function onSnapshot(s: SessionSnapshot, previous: SessionSnapshot | null) {
+    const phase: SessionPhase | null = previous?.phase ?? null
+    if (s.phase === 'result' && phase !== 'result') {
+      if (useSettingsStore().settings.autoPlaySolution) void play('both')
+      return
+    }
+    if ((s.phase !== 'result' && phase === 'result') || s.phase === 'paused') stopSound()
+    if (s.phase !== 'running' || s.prompt.kind !== 'listen') return
+    if (s.prompt !== previous?.prompt) playLater(s.prompt, NEW_TASK_DELAY_MS)
+    else if (s.listenAgain > previous.listenAgain) playLater(s.prompt, REPLAY_DELAY_MS)
+  }
+
+  function playLater(prompt: Prompt & { kind: 'listen' }, ms: number) {
+    stopSound()
+    const id = playbackId
+    pendingPlayback = setTimeout(() => {
+      pendingPlayback = null
+      if (id === playbackId) void sound.play(prompt.performance)
+    }, ms)
+  }
+
+  /** Ear training: "Nochmal anhören". */
+  function listen() {
+    const prompt = snapshot.value?.prompt
+    if (prompt?.kind !== 'listen') return
+    stopSound()
+    void sound.play(prompt.performance)
+  }
+
   /** Result page: the solution, my own answer from the piano, or both one after another. */
   async function play(which: Playback) {
-    const id = ++playbackId
+    stopSound()
+    const id = playbackId
     const result = snapshot.value?.result
     const current = session
     if (!result || !current) return
@@ -127,6 +166,8 @@ export const usePracticeStore = defineStore('practice', () => {
 
   function stopSound() {
     playbackId++
+    if (pendingPlayback !== null) clearTimeout(pendingPlayback)
+    pendingPlayback = null
     sound.stop()
   }
 
@@ -158,6 +199,7 @@ export const usePracticeStore = defineStore('practice', () => {
     continueAfterSolution: () => session?.continue(),
     playing,
     play,
+    listen,
     stopSound,
   }
 })

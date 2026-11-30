@@ -20,7 +20,7 @@ export async function expectTaskCount(page: Page, count: number) {
 }
 
 export async function start(page: Page) {
-  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.locator('.stage .prompt')).toBeVisible()
 }
 
@@ -39,6 +39,6 @@ export async function startMiddleCOnly(page: Page) {
   await low.selectOption({ label: 'C4' })
   await high.selectOption({ label: 'C4' })
   await expect(page.getByText('1 Aufgabe', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.locator('.staff svg')).toBeVisible()
 }

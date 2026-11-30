@@ -14,6 +14,7 @@ import {
   pitchId,
   scalePitchClasses,
   scalePitchesOnPiano,
+  spellInKey,
 } from '@/theory'
 import {
   type ExerciseFilters,
@@ -23,7 +24,8 @@ import {
   selectedClefs,
   selectedKeys,
 } from '../filters'
-import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, pickRandom } from '../types'
+import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, EAR_PREFIX, pickRandom } from '../types'
+import { listenPrompt, listenedSteps } from '../listening'
 
 /**
  * A single note, either on the staff (only that exact key counts) or as a name
@@ -33,6 +35,11 @@ import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, p
 export type NoteTask = Task & { category: 'notes'; keyIds: string[] } & (
     | { kind: 'staff'; pitch: Pitch; clef: Clef }
     | { kind: 'name'; pitchClass: PitchClass }
+    /**
+     * Ear training: one of `keys` is played. With "any octave" all keys of one pitch
+     * class form one task, otherwise each key is a task of its own.
+     */
+    | { kind: 'ear'; keys: number[]; exact: boolean }
   )
 
 export const notesExercise: Exercise<NoteTask> = {
@@ -41,6 +48,7 @@ export const notesExercise: Exercise<NoteTask> = {
   defaultFilters: BASE_FILTERS,
 
   generate(filters: ExerciseFilters): NoteTask[] {
+    if (filters.prompt === 'ear') return generateEar(filters)
     const tasks = new Map<string, NoteTask>()
     for (const key of selectedKeys(filters.keys)) {
       const scale = scalePitchClasses(key)
@@ -64,15 +72,16 @@ export const notesExercise: Exercise<NoteTask> = {
   },
 
   present(task, random): Prompt {
+    if (task.kind === 'ear') {
+      const key = parseKeyId(pickRandom(task.keyIds, random))
+      return listenPrompt('notes', [[spellInKey(pickRandom(task.keys, random), key)]], key, null)
+    }
     if (task.kind === 'name') return { kind: 'noteName', pitchClass: task.pitchClass }
     return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.keyIds, random)), chords: [[task.pitch]] }
   },
 
-  createEvaluator(task): Evaluator {
-    const matches =
-      task.kind === 'staff'
-        ? (midi: number) => midi === midiOf(task.pitch)
-        : (midi: number) => mod(midi, 12) === chroma(task.pitchClass)
+  createEvaluator(task, prompt): Evaluator {
+    const matches = keyMatcher(task, prompt)
     return {
       handle(input) {
         if (input.type !== 'on') return 'pending'
@@ -82,6 +91,10 @@ export const notesExercise: Exercise<NoteTask> = {
   },
 
   solution(task, prompt): Solution {
+    if (task.kind === 'ear') {
+      const pitch = listenedSteps(prompt)[0][0]
+      return { label: { kind: 'note', pitch, anyOctave: !task.exact }, chords: [[pitch]], key: prompt.kind === 'listen' ? prompt.key : C_MAJOR }
+    }
     if (task.kind === 'staff') {
       const key = prompt.kind === 'staff' ? prompt.key : C_MAJOR
       return { label: { kind: 'note', pitch: task.pitch, anyOctave: false }, chords: [[task.pitch]], clef: task.clef, key }
@@ -90,6 +103,44 @@ export const notesExercise: Exercise<NoteTask> = {
     const pitch = pitchForMidi(60 + chroma(task.pitchClass), task.pitchClass)
     return { label: { kind: 'note', pitch, anyOctave: true }, chords: [[pitch]], key: C_MAJOR }
   },
+}
+
+/** On the staff only the exact key counts, by name any octave; by ear as chosen. */
+function keyMatcher(task: NoteTask, prompt: Prompt): (midi: number) => boolean {
+  switch (task.kind) {
+    case 'staff':
+      return (midi) => midi === midiOf(task.pitch)
+    case 'name':
+      return (midi) => mod(midi, 12) === chroma(task.pitchClass)
+    case 'ear': {
+      const played = midiOf(listenedSteps(prompt)[0][0])
+      return task.exact ? (midi) => midi === played : (midi) => mod(midi - played, 12) === 0
+    }
+  }
+}
+
+/**
+ * Ear training: the keys of the selected keys' scales within the range. A sound has
+ * no spelling, so the ID uses the spelling of C major (F♯4, not G♭4).
+ */
+function generateEar(filters: ExerciseFilters): NoteTask[] {
+  const tasks = new Map<string, NoteTask & { kind: 'ear' }>()
+  const exact = filters.earOctave === 'exact'
+  for (const key of selectedKeys(filters.keys)) {
+    for (const clef of selectedClefs(filters.clef)) {
+      for (const pitch of scalePitchesOnPiano(scalePitchClasses(key))) {
+        if (!isInRange(pitch, clef, filters.range)) continue
+        const midi = midiOf(pitch)
+        const neutral = spellInKey(midi, C_MAJOR)
+        const id = `${EAR_PREFIX}note:${exact ? pitchId(neutral) : pitchClassId(neutral)}`
+        const task = tasks.get(id) ?? { id, category: 'notes', kind: 'ear', keys: [], exact, keyIds: [] }
+        if (!task.keys.includes(midi)) task.keys.push(midi)
+        if (!task.keyIds.includes(keyId(key))) task.keyIds.push(keyId(key))
+        tasks.set(id, task)
+      }
+    }
+  }
+  return [...tasks.values()]
 }
 
 function addTask(tasks: Map<string, NoteTask>, key: string, task: NoteTask) {

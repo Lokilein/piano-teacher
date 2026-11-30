@@ -1,3 +1,4 @@
+import { isEarTaskId } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 
 export function median(values: readonly number[]): number | null {
@@ -17,7 +18,7 @@ export function percentile(values: readonly number[], p: number): number | null 
 export interface ProblemPolicy {
   /** Last n attempts per task count for its median; null = all attempts. */
   window: number | null
-  /** Fewer timed attempts than this counts as "no data yet". */
+  /** Fewer timed attempts than this counts as "no data yet" (ear training: fewer attempts). */
   minAttempts: number
   /** Any error or give-up within the last n attempts makes a task a problem case. */
   errorWindow: number
@@ -57,23 +58,25 @@ export function analyzeCategory(
   policy: ProblemPolicy = DEFAULT_PROBLEM_POLICY,
 ): Map<string, TaskStats> {
   const byTask = groupChronologically(attempts)
-  const raw = new Map<string, { median: number | null; timed: number; recentErrors: boolean }>()
+  const raw = new Map<string, { median: number | null; timed: number; recentErrors: boolean; ear: boolean }>()
   for (const taskId of new Set([...taskIds, ...byTask.keys()])) {
     const history = byTask.get(taskId) ?? []
     const windowed = policy.window === null ? history : history.slice(-policy.window)
     const times = windowed.filter((a) => !a.gaveUp && a.timeMs !== null).map((a) => a.timeMs!)
     const recentErrors = history.slice(-policy.errorWindow).some((a) => a.gaveUp || a.errors > 0)
-    raw.set(taskId, { median: median(times), timed: times.length, recentErrors })
+    // Ear training has no times; there every attempt counts as data, and only mistakes make a problem case.
+    const timed = isEarTaskId(taskId) ? windowed.length : times.length
+    raw.set(taskId, { median: median(times), timed, recentErrors, ear: isEarTaskId(taskId) })
   }
 
-  const reliableMedians = [...raw.values()].filter((r) => r.timed >= policy.minAttempts).map((r) => r.median!)
+  const reliableMedians = [...raw.values()].filter((r) => !r.ear && r.timed >= policy.minAttempts).map((r) => r.median!)
   const threshold = percentile(reliableMedians, policy.slowPercentile)
 
   const result = new Map<string, TaskStats>()
   for (const [taskId, r] of raw) {
     const reasons: ProblemReason[] = []
     if (r.timed < policy.minAttempts) reasons.push('noData')
-    else if (threshold !== null && r.median! > threshold) reasons.push('slow')
+    else if (!r.ear && threshold !== null && r.median! > threshold) reasons.push('slow')
     if (r.recentErrors) reasons.push('errors')
     result.set(taskId, { taskId, median: r.median, timedAttempts: r.timed, reasons })
   }

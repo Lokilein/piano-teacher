@@ -1,4 +1,4 @@
-import { type Category, parseTaskId } from '@/exercises'
+import { type Category, isEarTaskId, parseTaskId } from '@/exercises'
 import { chroma, midiOf } from '@/theory'
 import type { AttemptRecord } from '@/storage'
 import { median, percentile } from './statistics'
@@ -21,6 +21,21 @@ export function isTimed(attempt: AttemptRecord): boolean {
 /** Problem-case practice picks the slow tasks on purpose and would make a day look worse. */
 export function onlyRandom(attempts: readonly AttemptRecord[]): AttemptRecord[] {
   return attempts.filter((a) => a.selection === 'random')
+}
+
+/** Ear training counts right or wrong, so it is evaluated apart from the timed tasks. */
+export function earOnly(attempts: readonly AttemptRecord[]): AttemptRecord[] {
+  return attempts.filter((a) => isEarTaskId(a.taskId))
+}
+
+export function withoutEar(attempts: readonly AttemptRecord[]): AttemptRecord[] {
+  return attempts.filter((a) => !isEarTaskId(a.taskId))
+}
+
+/** Share of attempts right at the first go: no wrong key, not given up. Null without attempts. */
+export function hitRate(attempts: readonly AttemptRecord[]): number | null {
+  if (attempts.length === 0) return null
+  return attempts.filter((a) => !a.gaveUp && a.errors === 0).length / attempts.length
 }
 
 export function practiceDays(attempts: readonly AttemptRecord[]): string[] {
@@ -50,7 +65,7 @@ export function dailyMedians(attempts: readonly AttemptRecord[]): DayMedian[] {
 
 export interface CategoryOverview {
   category: Category
-  /** Whether the category has any attempts at all. */
+  /** Whether the category has any timed attempts. */
   hasData: boolean
   /** Median of today; null if not practised today. */
   medianToday: number | null
@@ -58,6 +73,8 @@ export interface CategoryOverview {
   /** Relative change of today against overall; negative = faster. */
   change: number | null
   trend: number[]
+  /** Ear training: share right at the first go; null if never practised by ear. */
+  ear: { today: number | null; overall: number } | null
 }
 
 /**
@@ -65,7 +82,9 @@ export interface CategoryOverview {
  * Gaps are only skipped in the past: the trend lists practice days only.
  */
 export function categoryOverview(category: Category, attempts: readonly AttemptRecord[], today: string): CategoryOverview {
-  const own = attempts.filter((a) => a.category === category)
+  const all = attempts.filter((a) => a.category === category)
+  const own = withoutEar(all)
+  const heard = earOnly(all)
   const medianToday = median(times(own.filter((a) => a.day === today)))
   const medianOverall = median(times(own))
   return {
@@ -75,6 +94,7 @@ export function categoryOverview(category: Category, attempts: readonly AttemptR
     medianOverall,
     change: relativeChange(medianToday, medianOverall),
     trend: dailyMedians(own).slice(-TREND_POINTS).map((d) => d.median),
+    ear: heard.length === 0 ? null : { today: hitRate(heard.filter((a) => a.day === today)), overall: hitRate(heard)! },
   }
 }
 

@@ -9,6 +9,7 @@ import {
   type Key,
   type Pitch,
   type PitchClass,
+  type TimedNote,
   midiOf,
 } from '@/theory'
 import type { ExerciseFilters } from './filters'
@@ -37,6 +38,21 @@ export type Prompt =
   /** "Stufe II in C-Dur" – the chord has to be worked out from the key. */
   | { kind: 'chordDegree'; key: Key; degree: Degree; chordKind: DegreeChordKind; inversion: Inversion }
   | { kind: 'intervalName'; interval: IntervalName; direction: Direction; start: PitchClass }
+  /** Ear training: the task is only heard. `steps` are the notes as written on the result page. */
+  | { kind: 'listen'; category: Category; steps: Pitch[][]; performance: TimedNote[]; hint: ListenHint | null; key: Key }
+
+/** The note to start from, so only the rest has to be found by ear. */
+export interface ListenHint {
+  role: 'start' | 'lowest'
+  pitchClass: PitchClass
+}
+
+/** Ear-training tasks are only right or wrong; they keep their own IDs and statistics. */
+export const EAR_PREFIX = 'ear:'
+
+export function isEarTaskId(taskId: string): boolean {
+  return taskId.startsWith(EAR_PREFIX)
+}
 
 /** One key press or release, with the set of keys held after it. */
 export interface NoteInput {

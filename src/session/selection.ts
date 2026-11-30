@@ -1,4 +1,4 @@
-import type { Random, SelectionMode, Task } from '@/exercises'
+import { type Random, type SelectionMode, type Task, isEarTaskId } from '@/exercises'
 import { type TaskStats, isProblem, median } from './statistics'
 
 /** Bounds for weighted random: slow tasks at most this much more likely, fast ones never excluded. */
@@ -49,6 +49,8 @@ export function taskWeights(tasks: readonly Task[], stats: ReadonlyMap<string, T
   const typical = median(tasks.map((t) => stats.get(t.id)?.median).filter((m): m is number => m != null))
   return tasks.map((task) => {
     const s = stats.get(task.id)
+    // Ear training has no times: recent mistakes or missing data make a task come more often.
+    if (isEarTaskId(task.id)) return !s || s.reasons.length > 0 ? MAX_WEIGHT : 1
     if (!s || s.reasons.includes('noData') || s.median === null || typical === null) return MAX_WEIGHT
     const ratio = clamp(s.median / typical, MIN_WEIGHT, MAX_WEIGHT)
     return s.reasons.includes('errors') ? Math.max(ratio, MAX_WEIGHT / 2) : ratio

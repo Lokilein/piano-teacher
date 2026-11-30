@@ -5,12 +5,15 @@ import {
   analyzeCategory,
   categoryOverview,
   dailyMedians,
+  earOnly,
   evaluateTasks,
+  hitRate,
   keyHeat,
   median,
   onlyRandom,
   practiceDays,
   slowestTasks,
+  withoutEar,
 } from '@/session'
 import { type AttemptRecord, localDay } from '@/storage'
 import { storage } from '../services'
@@ -24,6 +27,7 @@ import TrendChart from '../components/stats/TrendChart.vue'
 import ChangeChart from '../components/stats/ChangeChart.vue'
 import KeyHeatmap from '../components/stats/KeyHeatmap.vue'
 import TaskTable from '../components/stats/TaskTable.vue'
+import EarTable from '../components/stats/EarTable.vue'
 
 const RANKING_SIZE = 5
 const settingsStore = useSettingsStore()
@@ -35,14 +39,17 @@ onMounted(async () => (attempts.value = await storage.attempts.all()))
 const category = ref<Category>('notes')
 const day = ref<string>(localDay(new Date()))
 
-const ofCategory = computed(() => (attempts.value ?? []).filter((a) => a.category === category.value))
+const ofCategoryAll = computed(() => (attempts.value ?? []).filter((a) => a.category === category.value))
+/** Times only come from reading tasks; ear training is right or wrong and shown on its own. */
+const ofCategory = computed(() => withoutEar(ofCategoryAll.value))
+const heard = computed(() => earOnly(ofCategoryAll.value))
 /** Category-wide figures may leave out problem-case practice, which picks slow tasks on purpose. */
 const forTrends = (list: readonly AttemptRecord[]) => (settings.trendsRandomOnly ? onlyRandom(list) : list)
 
 const overviews = computed(() => CATEGORIES.map((c) => categoryOverview(c, forTrends(attempts.value ?? []), today)))
 const today = localDay(new Date())
 /** Today is always selectable, even before practising; earlier days only if practised. */
-const days = computed(() => [today, ...practiceDays(ofCategory.value).reverse().filter((d) => d !== today)])
+const days = computed(() => [today, ...practiceDays(ofCategoryAll.value).reverse().filter((d) => d !== today)])
 
 // Choose the most practised category first.
 watch(attempts, (list) => {
@@ -69,6 +76,14 @@ const problems = computed(() =>
   analyzeCategory(ofCategory.value, tasks.value.map((t) => t.taskId), settingsStore.problemPolicy()),
 )
 const heat = computed(() => keyHeat(ofCategory.value))
+const earTasks = computed(() => evaluateTasks(heard.value, day.value))
+const earProblems = computed(() =>
+  analyzeCategory(heard.value, earTasks.value.map((t) => t.taskId), settingsStore.problemPolicy()),
+)
+const earHits = computed(() => ({
+  day: hitRate(heard.value.filter((a) => a.day === day.value)),
+  overall: hitRate(heard.value),
+}))
 const dayLabel = computed(() => formatDay(day.value))
 </script>
 
@@ -106,8 +121,8 @@ const dayLabel = computed(() => formatDay(day.value))
         />
       </div>
 
-      <p v-if="ofCategory.length === 0" class="empty">In „{{ CATEGORY_LABELS[category] }}“ hast du noch nicht geübt.</p>
-      <template v-else>
+      <p v-if="ofCategoryAll.length === 0" class="empty">In „{{ CATEGORY_LABELS[category] }}“ hast du noch nicht geübt.</p>
+      <template v-if="ofCategory.length > 0">
         <div class="row">
           <section class="card wide">
             <h3>{{ CATEGORY_LABELS[category] }}: Median je Übungstag</h3>
@@ -151,6 +166,15 @@ const dayLabel = computed(() => formatDay(day.value))
           <TaskTable :tasks="tasks" :problems="problems" :day-label="dayLabel" />
         </section>
       </template>
+
+      <section v-if="heard.length > 0" class="card">
+        <h3>{{ CATEGORY_LABELS[category] }} nach Gehör</h3>
+        <p class="muted">
+          Beim ersten Versuch richtig: {{ dayLabel }}
+          {{ earHits.day === null ? '–' : formatPercent(earHits.day) }} · gesamt {{ formatPercent(earHits.overall!) }}
+        </p>
+        <EarTable :tasks="earTasks" :problems="earProblems" :day-label="dayLabel" />
+      </section>
     </template>
   </div>
 </template>

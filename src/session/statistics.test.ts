@@ -113,3 +113,30 @@ describe('task selection in a mix', () => {
     expect(scales).toBeLessThan(260)
   })
 })
+
+describe('problem cases in ear training', () => {
+  const heard = (taskId: string, errors: number) => ({ ...attempt(taskId, null, errors), gaveUp: false })
+
+  it('counts attempts instead of times and is never "slow"', () => {
+    const attempts = [
+      ...[0, 0, 0].map((e) => heard('ear:note:C', e)),
+      ...[0, 0].map((e) => heard('ear:note:D', e)),
+      ...repeat('note:C4:treble', [1000, 1000, 1000]),
+      ...repeat('note:D4:treble', [5000, 5000, 5000]),
+    ]
+    const stats = analyzeCategory(attempts, [])
+    expect(stats.get('ear:note:C')!.reasons).toEqual([])
+    expect(stats.get('ear:note:D')!.reasons).toEqual(['noData'])
+    // The reading tasks are compared among themselves only.
+    expect(stats.get('note:D4:treble')!.reasons).toEqual(['slow'])
+  })
+
+  it('makes heard tasks with recent mistakes problem cases and weights them higher', () => {
+    const attempts = [heard('ear:note:C', 0), heard('ear:note:C', 0), heard('ear:note:C', 2), ...[0, 0, 0].map((e) => heard('ear:note:D', e))]
+    const stats = analyzeCategory(attempts, [])
+    expect(stats.get('ear:note:C')!.reasons).toEqual(['errors'])
+    const tasks: Task[] = [{ id: 'ear:note:C', category: 'notes' }, { id: 'ear:note:D', category: 'notes' }]
+    const [c, d] = taskWeights(tasks, stats)
+    expect(c).toBeGreaterThan(d)
+  })
+})

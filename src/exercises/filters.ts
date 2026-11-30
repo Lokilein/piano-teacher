@@ -6,6 +6,7 @@ import {
   type IntervalName,
   type Inversion,
   type Key,
+  type ChordStyle,
   type Mode,
   type RangeFilter,
   CLEFS,
@@ -16,7 +17,10 @@ import {
 
 export type KeyFilter = { kind: 'single'; keyId: string } | { kind: 'maxAccidentals'; max: number }
 export type ClefFilter = Clef | 'both'
-export type PromptFilter = 'staff' | 'name' | 'both'
+/** "ear": the task is only played (ear training) – not timed, only right or wrong. */
+export type PromptFilter = 'staff' | 'name' | 'both' | 'ear'
+/** Ear training: must the answer be in the octave that was played? */
+export type EarOctave = 'any' | 'exact'
 /** "weighted" = weighted random: slow tasks come more often, fast ones less, but never never. */
 export type SelectionMode = 'random' | 'problems' | 'weighted'
 export type DirectionFilter = Direction | 'both'
@@ -49,6 +53,12 @@ export interface ExerciseFilters {
   /** Only intervals whose upper and lower note both belong to the key. */
   diatonicOnly: boolean
   playMode: PlayMode
+  /** Ear training */
+  earOctave: EarOctave
+  /** Show the note to start from (scales, chords, intervals). */
+  earHint: boolean
+  /** Ear training, chords: how the chord is played to me. */
+  chordStyle: ChordStyle
 }
 
 export const BASE_FILTERS: ExerciseFilters = {
@@ -66,6 +76,9 @@ export const BASE_FILTERS: ExerciseFilters = {
   direction: 'up',
   diatonicOnly: false,
   playMode: 'melodic',
+  earOctave: 'any',
+  earHint: true,
+  chordStyle: 'togetherThenBroken',
 }
 
 export function selectedKeys(filter: KeyFilter, modes?: readonly Mode[]): Key[] {
@@ -82,9 +95,9 @@ export function selectedDirections(filter: DirectionFilter): Direction[] {
 }
 
 export function includesStaffPrompts(filter: PromptFilter): boolean {
-  return filter !== 'name'
+  return filter === 'staff' || filter === 'both'
 }
 
 export function includesNamePrompts(filter: PromptFilter): boolean {
-  return filter !== 'staff'
+  return filter === 'name' || filter === 'both'
 }

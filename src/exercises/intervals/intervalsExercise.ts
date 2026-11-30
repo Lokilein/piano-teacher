@@ -31,7 +31,8 @@ import {
   selectedKeys,
 } from '../filters'
 import { type ReferenceRule, anyOctaveOf, exactKey, chordEvaluator, sequenceEvaluator } from '../evaluators'
-import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, pickRandom } from '../types'
+import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, EAR_PREFIX, pickRandom } from '../types'
+import { listenHint, listenPrompt, listenedSteps } from '../listening'
 
 /**
  * Start note + interval + direction. Melodic: start note first, then the second.
@@ -43,7 +44,15 @@ export type IntervalTask = Task & {
   direction: Direction
   playMode: PlayMode
   keyIds: string[]
-} & ({ kind: 'name'; start: PitchClass } | { kind: 'staff'; start: Pitch; target: Pitch; clef: Clef })
+} & (
+    | { kind: 'name'; start: PitchClass }
+    | { kind: 'staff'; start: Pitch; target: Pitch; clef: Clef }
+    /** Ear training: one of the start notes is played with its target. */
+    | { kind: 'ear'; start: PitchClass; starts: Pitch[]; exact: boolean; hint: boolean }
+  )
+
+/** Ear training without a fitting start in the range: around middle C. */
+const DEFAULT_EAR_OCTAVE = 4
 
 export const intervalsExercise: Exercise<IntervalTask> = {
   category: 'intervals',
@@ -52,7 +61,8 @@ export const intervalsExercise: Exercise<IntervalTask> = {
   generate(filters: ExerciseFilters): IntervalTask[] {
     const tasks = new Map<string, IntervalTask>()
     const add = (key: string, task: IntervalTask) => {
-      const existing = tasks.get(task.id) ?? task
+      // A fresh list per task: the template object is shared by all start notes of a key.
+      const existing = tasks.get(task.id) ?? { ...task, keyIds: [] }
       if (!existing.keyIds.includes(key)) existing.keyIds.push(key)
       tasks.set(task.id, existing)
     }
@@ -67,6 +77,22 @@ export const intervalsExercise: Exercise<IntervalTask> = {
           const targetOf = (start: Pitch) => {
             const target = transpose(start, interval, direction)
             return target && (!filters.diatonicOnly || belongsToKey(target)) ? target : null
+          }
+
+          if (filters.prompt === 'ear') {
+            for (const start of scale) {
+              const inRange = selectedClefs(filters.clef).flatMap((clef) =>
+                scalePitchesOnPiano([start]).filter((p) => {
+                  const target = targetOf(p)
+                  return target && onPiano(target) && isInRange(p, clef, filters.range) && isInRange(target, clef, filters.range)
+                }),
+              )
+              const fallback = { ...start, octave: DEFAULT_EAR_OCTAVE }
+              const starts = inRange.length > 0 ? inRange : targetOf(fallback) ? [fallback] : []
+              if (starts.length === 0) continue
+              const id = `${EAR_PREFIX}interval:${interval}:${direction}:${pitchClassId(start)}:${mode}`
+              add(keyId(key), { ...base, id, kind: 'ear', start, starts, exact: filters.earOctave === 'exact', hint: filters.earHint })
+            }
           }
 
           if (includesNamePrompts(filters.prompt)) {
@@ -95,6 +121,11 @@ export const intervalsExercise: Exercise<IntervalTask> = {
   },
 
   present(task, random): Prompt {
+    if (task.kind === 'ear') {
+      const start = pickRandom(task.starts, random)
+      const steps = playedSteps(task, start, transpose(start, task.interval, task.direction)!)
+      return listenPrompt('intervals', steps, parseKeyId(pickRandom(task.keyIds, random)), listenHint(task.hint, 'start', start))
+    }
     if (task.kind === 'name') {
       return { kind: 'intervalName', interval: task.interval, direction: task.direction, start: task.start }
     }
@@ -103,17 +134,20 @@ export const intervalsExercise: Exercise<IntervalTask> = {
     return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.keyIds, random)), chords }
   },
 
-  createEvaluator(task): Evaluator {
+  createEvaluator(task, prompt): Evaluator {
     const semitones = intervalSemitones(task.interval)
     const signed = task.direction === 'up' ? semitones : -semitones
+    // The exact start key: written on the staff, or heard when the octave has to match.
+    const startKey =
+      task.kind === 'staff' ? midiOf(task.start) : task.kind === 'ear' && task.exact ? heardStartKey(task, prompt) : null
     if (task.playMode === 'melodic') {
-      const isStart: ReferenceRule = task.kind === 'staff' ? exactKey(midiOf(task.start)) : anyOctaveOf(chroma(task.start))
+      const isStart: ReferenceRule = startKey !== null ? exactKey(startKey) : anyOctaveOf(chroma(task.start))
       return sequenceEvaluator([0, signed], isStart)
     }
     // Harmonic: described from the lower note, which is the target when going down.
     const lowest: ReferenceRule =
-      task.kind === 'staff'
-        ? exactKey(Math.min(midiOf(task.start), midiOf(task.target)))
+      startKey !== null
+        ? exactKey(Math.min(startKey, startKey + signed))
         : anyOctaveOf(mod(chroma(task.start) + (task.direction === 'up' ? 0 : -semitones), 12))
     return chordEvaluator([0, semitones], lowest)
   },
@@ -121,14 +155,26 @@ export const intervalsExercise: Exercise<IntervalTask> = {
   solution(task, prompt): Solution {
     const start = task.kind === 'staff' ? task.start : { ...task.start, octave: 4 }
     const target = task.kind === 'staff' ? task.target : transpose(start, task.interval, task.direction)!
-    const [low, high] = ordered(start, target)
     return {
       label: { kind: 'interval', interval: task.interval, direction: task.direction },
-      chords: task.playMode === 'melodic' ? [[start], [target]] : [[low, high]],
+      chords: task.kind === 'ear' ? listenedSteps(prompt) : playedSteps(task, start, target),
       clef: task.kind === 'staff' ? task.clef : undefined,
-      key: prompt.kind === 'staff' ? prompt.key : parseKeyId(task.keyIds[0]),
+      key: prompt.kind === 'staff' || prompt.kind === 'listen' ? prompt.key : parseKeyId(task.keyIds[0]),
     }
   },
+}
+
+/** Melodic: start, then target. Harmonic: both together, lower note first. */
+function playedSteps(task: IntervalTask, start: Pitch, target: Pitch): Pitch[][] {
+  return task.playMode === 'melodic' ? [[start], [target]] : [ordered(start, target)]
+}
+
+/** By position, not by name: in an octave both notes have the same name. */
+function heardStartKey(task: IntervalTask, prompt: Prompt): number {
+  const steps = listenedSteps(prompt)
+  if (task.playMode === 'melodic') return midiOf(steps[0][0])
+  const [low, high] = steps[0]
+  return midiOf(task.direction === 'up' ? low : high)
 }
 
 function ordered(a: Pitch, b: Pitch): [Pitch, Pitch] {

@@ -229,3 +229,57 @@ describe('PracticeSession – replay of my answer', () => {
     expect(session.answerPerformance()).toEqual([])
   })
 })
+
+describe('PracticeSession – ear training', () => {
+  function earSetup() {
+    let now = 1000
+    const recorded: AttemptRecord[] = []
+    const tasks = notesExercise.generate({ ...BASE_FILTERS, prompt: 'ear', earOctave: 'exact', keys: { kind: 'single', keyId: 'C:major' }, clef: 'treble' })
+    const session = new PracticeSession({
+      tasks,
+      exerciseFor: (task) => exerciseFor(task.category),
+      selection: 'random',
+      history: [],
+      record: (a) => void recorded.push(a),
+      now: () => now,
+      schedule: () => {},
+      random: Math.random,
+      showResult: true,
+    })
+    const heard = () => {
+      const prompt = session.snapshot.prompt
+      if (prompt.kind !== 'listen') throw new Error('expected a listen prompt')
+      return midiOf(prompt.steps[0][0])
+    }
+    const press = (midi: number) => {
+      now += 500
+      session.handleInput({ type: 'on', midi, time: now, held: new Set([midi]) })
+    }
+    return { session, recorded, heard, press }
+  }
+
+  it('asks to listen again after every mistake', () => {
+    const { session, heard, press } = earSetup()
+    expect(session.snapshot.listenAgain).toBe(0)
+    press(heard() + 1)
+    press(heard() + 2)
+    expect(session.snapshot.listenAgain).toBe(2)
+    expect(session.snapshot.errors).toBe(2)
+  })
+
+  it('records right or wrong without a time', () => {
+    const { session, recorded, heard, press } = earSetup()
+    press(heard() + 1)
+    press(heard())
+    expect(recorded[0]).toMatchObject({ timeMs: null, errors: 1, gaveUp: false })
+    expect(recorded[0].taskId.startsWith('ear:note:')).toBe(true)
+    expect(session.snapshot.result).toMatchObject({ outcome: 'correct', ear: true, errors: 1, timeMs: null })
+    expect(session.snapshot.lastTimeMs).toBeNull()
+  })
+
+  it('does not ask to listen again for reading tasks', () => {
+    const { session, target, press } = setup()
+    press(target() + 1)
+    expect(session.snapshot.listenAgain).toBe(0)
+  })
+})

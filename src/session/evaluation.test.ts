@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AttemptRecord } from '@/storage'
-import { categoryOverview, dailyMedians, evaluateTasks, keyHeat, onlyRandom, practiceDays, slowestTasks } from './evaluation'
+import { categoryOverview, dailyMedians, earOnly, evaluateTasks, hitRate, keyHeat, onlyRandom, practiceDays, slowestTasks, withoutEar } from './evaluation'
 
 let at = 0
 function attempt(day: string, taskId: string, timeMs: number | null, extra: Partial<AttemptRecord> = {}): AttemptRecord {
@@ -83,5 +83,42 @@ describe('evaluation', () => {
     expect(heat.byKey.get(60)).toBe(1100) // C4: 1000, 3000, 500 plus B#3 (same key): 1200
     expect(heat.byKey.has(62)).toBe(true)
     expect(heat.byPitchClass.get(0)).toBe(800)
+  })
+})
+
+describe('evaluation of ear training', () => {
+  const heard = (day: string, taskId: string, errors: number, gaveUp = false): AttemptRecord => ({
+    taskId,
+    category: 'notes',
+    timeMs: null,
+    errors,
+    gaveUp,
+    selection: 'random',
+    at: at++,
+    day,
+  })
+  const earAttempts = [
+    heard('2026-11-19', 'ear:note:C', 0),
+    heard('2026-11-19', 'ear:note:C', 1),
+    heard('2026-11-20', 'ear:note:D', 0),
+    heard('2026-11-20', 'ear:note:D', 0, true),
+  ]
+
+  it('separates heard from read attempts', () => {
+    const mixed = [...attempts, ...earAttempts]
+    expect(earOnly(mixed)).toEqual(earAttempts)
+    expect(withoutEar(mixed)).toEqual(attempts)
+  })
+
+  it('counts the share right at the first go', () => {
+    expect(hitRate(earAttempts)).toBe(0.5)
+    expect(hitRate([])).toBeNull()
+  })
+
+  it('shows the hit rate on the category tile without touching the times', () => {
+    const overview = categoryOverview('notes', [...attempts, ...earAttempts], '2026-11-20')
+    expect(overview.ear).toEqual({ today: 0.5, overall: 0.5 })
+    expect(overview.medianOverall).toBe(categoryOverview('notes', attempts, '2026-11-20').medianOverall)
+    expect(categoryOverview('notes', attempts, '2026-11-20').ear).toBeNull()
   })
 })

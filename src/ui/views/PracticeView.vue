@@ -112,7 +112,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="toolbar">
         <span v-if="mode === 'mix'" class="stat"><strong>{{ CATEGORY_LABELS[snapshot.task.category] }}</strong></span>
         <span class="stat">Erledigt: <strong>{{ snapshot.completed }}</strong></span>
-        <span class="stat">Letzte Zeit: <strong>{{ formatSeconds(snapshot.lastTimeMs) }}</strong></span>
+        <span v-if="snapshot.prompt.kind !== 'listen'" class="stat">Letzte Zeit: <strong>{{ formatSeconds(snapshot.lastTimeMs) }}</strong></span>
         <span class="stat">Fehler: <strong>{{ snapshot.errors }}</strong></span>
         <span class="spacer" />
         <template v-if="snapshot.phase !== 'result'">
@@ -134,7 +134,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           @play="practice.play"
           @stop="practice.stopSound()"
         />
-        <PromptView v-else :prompt="snapshot.prompt" :status="status" />
+        <PromptView v-else :prompt="snapshot.prompt" :status="status" :playing="practice.playing" @listen="practice.listen()" />
       </div>
 
       <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase === 'running'" class="progress" aria-label="Fortschritt">

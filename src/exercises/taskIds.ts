@@ -21,12 +21,18 @@ import {
   parsePitchClass,
 } from '@/theory'
 import type { PlayMode } from './filters'
+import { EAR_PREFIX, isEarTaskId } from './types'
 
 /**
  * What a stored task ID stands for. The statistics only keep IDs, so they are
  * read back here – next to the exercises that define their format.
  */
-export type TaskDescription =
+export type TaskDescription = TaskKind & {
+  /** Ear training: the task was heard, not read. */
+  ear?: boolean
+}
+
+type TaskKind =
   | { category: 'notes'; pitchClass: PitchClass; pitch?: Pitch; clef?: Clef }
   | { category: 'scales'; key: Key }
   | {
@@ -52,13 +58,23 @@ export type TaskDescription =
 /** Null for IDs of an unknown format, e.g. from a later app version in an imported backup. */
 export function parseTaskId(id: string): TaskDescription | null {
   try {
-    return parse(id.split(':'))
+    if (!isEarTaskId(id)) return parse(id.split(':'))
+    const parts = id.slice(EAR_PREFIX.length).split(':')
+    const task = parts[0] === 'note' ? parseEarNote(parts[1]) : parse(parts)
+    return task && { ...task, ear: true }
   } catch {
     return null
   }
 }
 
-function parse(parts: string[]): TaskDescription | null {
+/** "ear:note:C" (any octave) or "ear:note:C4" (exact key) – heard notes have no clef. */
+function parseEarNote(id: string): TaskKind {
+  if (!/\d$/.test(id)) return { category: 'notes', pitchClass: parsePitchClass(id) }
+  const pitch = parsePitch(id)
+  return { category: 'notes', pitchClass: pitch, pitch }
+}
+
+function parse(parts: string[]): TaskKind | null {
   const [category, ...rest] = parts
   switch (category) {
     case 'note': {
@@ -91,7 +107,7 @@ function parse(parts: string[]): TaskDescription | null {
 }
 
 /** "chord:C:major:deg2:triad:inv0" – the chord follows from key, degree and kind. */
-function parseDegreeChord([tonic, mode, deg, kind, inv]: string[]): TaskDescription | null {
+function parseDegreeChord([tonic, mode, deg, kind, inv]: string[]): TaskKind | null {
   const degree = Number(deg.replace('deg', '')) as Degree
   const inversion = Number(inv.replace('inv', '')) as Inversion
   if (!DEGREES.includes(degree) || !DEGREE_CHORD_KINDS.includes(kind as DegreeChordKind)) return null

@@ -1,4 +1,4 @@
-import { parseTaskId } from '@/exercises'
+import { type TaskDescription, parseTaskId } from '@/exercises'
 import {
   type NamingSystem,
   chordName,
@@ -17,8 +17,13 @@ const CLEF_SHORT = { treble: 'Violin', bass: 'Bass' } as const
 export function taskTitle(taskId: string, naming: NamingSystem): string {
   const task = parseTaskId(taskId)
   if (!task) return taskId
+  return task.ear ? `${title(task, naming)} (Gehör)` : title(task, naming)
+}
+
+function title(task: TaskDescription, naming: NamingSystem): string {
   switch (task.category) {
     case 'notes':
+      if (task.ear) return task.pitch ? pitchName(task.pitch, naming) : pitchClassName(task.pitchClass, naming)
       return task.pitch ? `${pitchName(task.pitch, naming)} · ${CLEF_SHORT[task.clef!]}` : `${pitchClassName(task.pitchClass, naming)} (Name)`
     case 'scales':
       return keyName(task.key, naming)

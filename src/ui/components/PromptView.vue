@@ -5,8 +5,24 @@ import { chordQualityName, chordSymbol, degreeChordKindName, intervalName, inver
 import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 import StaffDisplay from './StaffDisplay.vue'
+import type { Category } from '@/exercises'
 
-const props = defineProps<{ prompt: Prompt; status: StaffStatus }>()
+const LISTEN_TITLES: Record<Category, string> = {
+  notes: 'Welcher Ton?',
+  scales: 'Welche Tonleiter?',
+  chords: 'Welcher Akkord?',
+  intervals: 'Welches Intervall?',
+}
+/** Scales start on the tonic, a chord is found from its lowest note. */
+const HINT_ROLES: Record<Category, Record<'start' | 'lowest', string>> = {
+  notes: { start: 'Start', lowest: 'Tiefster Ton' },
+  scales: { start: 'Grundton', lowest: 'Grundton' },
+  chords: { start: 'Start', lowest: 'Tiefster Ton' },
+  intervals: { start: 'Startton', lowest: 'Tiefster Ton' },
+}
+
+const props = withDefaults(defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean }>(), { playing: false })
+defineEmits<{ listen: [] }>()
 const { settings } = useSettingsStore()
 
 const staffNotes = computed(() => {
@@ -41,6 +57,10 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
         main: intervalName(p.interval),
         sub: `${p.direction === 'up' ? 'aufwärts' : 'abwärts'} von ${pitchClassName(p.start, naming)}`,
       }
+    case 'listen': {
+      const hint = p.hint && `${HINT_ROLES[p.category][p.hint.role]}: ${pitchClassName(p.hint.pitchClass, naming)}`
+      return { main: LISTEN_TITLES[p.category], sub: hint ?? undefined }
+    }
     default:
       return null
   }
@@ -63,8 +83,11 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
       <div class="text-prompt">{{ prompt.key.mode === 'major' ? 'Dur' : 'Moll' }}</div>
     </div>
     <div v-else-if="text" class="text">
-      <div class="text-prompt">{{ text.main }}</div>
+      <div class="text-prompt" :class="{ listen: prompt.kind === 'listen' }">{{ text.main }}</div>
       <div v-if="text.sub" class="sub">{{ text.sub }}</div>
+      <button v-if="prompt.kind === 'listen'" class="listen-again large" :disabled="playing" @click="$emit('listen')">
+        {{ playing ? '♪ Spielt …' : '▶ Nochmal anhören' }}
+      </button>
     </div>
   </div>
 </template>
@@ -91,6 +114,12 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
   font-size: clamp(3.5rem, 12vh, 8rem);
   font-weight: 600;
   line-height: 1.1;
+}
+.text-prompt.listen {
+  font-size: clamp(2.5rem, 9vh, 5.5rem);
+}
+.listen-again {
+  margin-top: 1.5rem;
 }
 .sub {
   font-size: clamp(1.4rem, 4vh, 2.4rem);

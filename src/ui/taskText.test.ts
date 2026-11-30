@@ -14,6 +14,13 @@ describe('taskTitle', () => {
     expect(taskTitle('interval:P5:down:E4:treble:harm', 'german')).toBe('Reine Quinte abwärts von E4 Violin, harmonisch')
   })
 
+  it('marks ear-training tasks', () => {
+    expect(taskTitle('ear:note:F#4', 'german')).toBe('Fis4 (Gehör)')
+    expect(taskTitle('ear:note:B', 'german')).toBe('H (Gehör)')
+    expect(taskTitle('ear:chord:D:major:inv1', 'german')).toBe('D-Dur, 1. Umkehrung (Gehör)')
+    expect(taskTitle('ear:scale:F#:minor', 'german')).toBe('fis-Moll (Gehör)')
+  })
+
   it('shows unknown IDs as they are', () => {
     expect(taskTitle('later:thing', 'german')).toBe('later:thing')
   })

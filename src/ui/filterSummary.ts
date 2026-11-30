@@ -3,6 +3,7 @@ import type {
   ClefFilter,
   DegreePromptFilter,
   DirectionFilter,
+  EarOctave,
   ExerciseFilters,
   PlayMode,
   PromptFilter,
@@ -10,6 +11,7 @@ import type {
 } from '@/exercises'
 import {
   type ChordSize,
+  type ChordStyle,
   type Degree,
   type IntervalName,
   type Inversion,
@@ -44,10 +46,18 @@ export const PLAY_MODE_LABELS: Record<PlayMode, string> = {
 
 /** The prompt options read differently per category ("Als Note" vs. "Über Vorzeichen"). */
 export const PROMPT_LABELS: Record<Category, Record<PromptFilter, string>> = {
-  notes: { staff: 'Als Note', name: 'Als Name', both: 'Note und Name' },
-  scales: { staff: 'Über Vorzeichen', name: 'Über Namen', both: 'Vorzeichen und Name' },
-  chords: { staff: 'Als Noten', name: 'Als Akkordname', both: 'Noten und Name' },
-  intervals: { staff: 'Als Noten', name: 'Als Name', both: 'Noten und Name' },
+  notes: { staff: 'Als Note', name: 'Als Name', both: 'Note und Name', ear: 'Hören' },
+  scales: { staff: 'Über Vorzeichen', name: 'Über Namen', both: 'Vorzeichen und Name', ear: 'Hören' },
+  chords: { staff: 'Als Noten', name: 'Als Akkordname', both: 'Noten und Name', ear: 'Hören' },
+  intervals: { staff: 'Als Noten', name: 'Als Name', both: 'Noten und Name', ear: 'Hören' },
+}
+
+export const EAR_OCTAVE_LABELS: Record<EarOctave, string> = { any: 'Beliebige Oktave', exact: 'Genau die gehörte Taste' }
+export const EAR_HINT_LABELS = { true: 'Startton anzeigen', false: 'Nur hören' } as const
+export const CHORD_STYLE_LABELS: Record<ChordStyle, string> = {
+  together: 'Zusammen',
+  broken: 'Gebrochen',
+  togetherThenBroken: 'Erst zusammen, dann gebrochen',
 }
 
 /** One-line descriptions of the current filter values, shown on the collapsed rows. */

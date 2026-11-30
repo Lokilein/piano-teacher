@@ -5,6 +5,7 @@ import type {
   ClefFilter,
   DegreePromptFilter,
   DirectionFilter,
+  EarOctave,
   ExerciseFilters,
   PlayMode,
   PromptFilter,
@@ -14,6 +15,7 @@ import type { PresetRecord } from '@/storage'
 import {
   ALL_KEYS,
   type ChordSize,
+  type ChordStyle,
   DEGREES,
   type Mode,
   HIGHEST_PIANO_KEY,
@@ -32,7 +34,10 @@ import { useSettingsStore } from '../stores/settings'
 import { plainCopy } from '../plainCopy'
 import {
   CHORD_SIZE_LABELS,
+  CHORD_STYLE_LABELS,
   CLEF_LABELS,
+  EAR_HINT_LABELS,
+  EAR_OCTAVE_LABELS,
   DEGREE_PROMPT_LABELS,
   DIRECTION_LABELS,
   MODE_LABELS,
@@ -68,6 +73,9 @@ type SectionId =
   | 'playMode'
   | 'diatonic'
   | 'prompt'
+  | 'earOctave'
+  | 'earHint'
+  | 'chordStyle'
   | 'clef'
   | 'range'
   | 'selection'
@@ -75,21 +83,35 @@ type SectionId =
 
 /** Which filters apply to which category, in display order. */
 const SECTIONS: Record<Category, SectionId[]> = {
-  notes: ['keys', 'prompt', 'clef', 'range', 'selection', 'presets'],
-  scales: ['keys', 'modes', 'prompt', 'clef', 'selection', 'presets'],
-  chords: ['keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'degreePrompts', 'clef', 'range', 'selection', 'presets'],
-  intervals: ['keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'clef', 'range', 'selection', 'presets'],
+  notes: ['keys', 'prompt', 'earOctave', 'clef', 'range', 'selection', 'presets'],
+  scales: ['keys', 'modes', 'prompt', 'earHint', 'clef', 'range', 'selection', 'presets'],
+  chords: [
+    'keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'chordStyle', 'earOctave', 'earHint',
+    'degreePrompts', 'clef', 'range', 'selection', 'presets',
+  ],
+  intervals: [
+    'keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'earOctave', 'earHint', 'clef', 'range',
+    'selection', 'presets',
+  ],
 }
+
+/** Rows that only matter for ear training, and rows that only matter for reading. */
+const EAR_ONLY: SectionId[] = ['earOctave', 'earHint', 'chordStyle']
+const NOT_BY_EAR: SectionId[] = ['degreePrompts']
 
 /** Only one row is open at a time, so the list stays short. */
 const openSection = ref<SectionId | null>(null)
 const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
+const byEar = computed(() => filters.value.prompt === 'ear')
 /** Chords asked only by degree have no staff and no name prompts. */
-const onlyDegrees = computed(() => props.category === 'chords' && filters.value.degreePrompts === 'only')
-const usesStaff = computed(() => filters.value.prompt !== 'name' && !onlyDegrees.value)
+const onlyDegrees = computed(() => props.category === 'chords' && !byEar.value && filters.value.degreePrompts === 'only')
+/** By ear, clef and range set where the notes are played. Scales use the range only by ear. */
+const usesStaff = computed(() => byEar.value || (filters.value.prompt !== 'name' && !onlyDegrees.value))
 const shows = (id: SectionId) => {
   if (!SECTIONS[props.category].includes(id)) return false
-  if (id === 'prompt') return !onlyDegrees.value
+  if (EAR_ONLY.includes(id)) return byEar.value
+  if (NOT_BY_EAR.includes(id)) return !byEar.value
+  if (id === 'range' && props.category === 'scales') return byEar.value
   return id === 'clef' || id === 'range' ? usesStaff.value : true
 }
 
@@ -101,6 +123,13 @@ const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
 const modeOptions = options<Mode>(MODE_LABELS)
 const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
 const playModeOptions = options<PlayMode>(PLAY_MODE_LABELS)
+const earOctaveOptions = options<EarOctave>(EAR_OCTAVE_LABELS)
+const earHintOptions = [true, false].map((value) => ({ value, label: EAR_HINT_LABELS[`${value}`] }))
+const chordStyleOptions = options<ChordStyle>(CHORD_STYLE_LABELS)
+/** What the hint shows depends on the category. */
+const hintTarget = computed(() =>
+  props.category === 'chords' ? 'den tiefsten Ton des Akkords' : props.category === 'scales' ? 'den Grundton' : 'den Startton',
+)
 const inversionOptions = INVERSIONS.map((value) => ({
   value,
   label: value === 3 ? `${inversionName(value)} (nur Septakkorde)` : inversionName(value),
@@ -314,6 +343,42 @@ onMounted(loadPresets)
       @toggle="toggle('prompt')"
     >
       <ChoiceChips v-model="filters.prompt" :options="promptOptions" />
+      <span v-if="byEar" class="hint">
+        Hören: Die Aufgabe wird vorgespielt, du spielst sie nach. Bei einem Fehler hörst du sie noch einmal. Gewertet
+        wird nur richtig oder falsch, nicht die Zeit.
+      </span>
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('chordStyle')"
+      title="Vorspielen"
+      :summary="CHORD_STYLE_LABELS[filters.chordStyle]"
+      :open="openSection === 'chordStyle'"
+      @toggle="toggle('chordStyle')"
+    >
+      <ChoiceChips v-model="filters.chordStyle" :options="chordStyleOptions" />
+      <span class="hint">Nachspielen darfst du immer zusammen oder gebrochen.</span>
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('earOctave')"
+      title="Oktave"
+      :summary="EAR_OCTAVE_LABELS[filters.earOctave]"
+      :open="openSection === 'earOctave'"
+      @toggle="toggle('earOctave')"
+    >
+      <ChoiceChips v-model="filters.earOctave" :options="earOctaveOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('earHint')"
+      title="Hinweis"
+      :summary="EAR_HINT_LABELS[`${filters.earHint}`]"
+      :open="openSection === 'earHint'"
+      @toggle="toggle('earHint')"
+    >
+      <ChoiceChips v-model="filters.earHint" :options="earHintOptions" />
+      <span class="hint">Mit Hinweis siehst du {{ hintTarget }} und hörst den Rest heraus.</span>
     </FilterSection>
 
     <FilterSection

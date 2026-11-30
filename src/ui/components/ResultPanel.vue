@@ -21,7 +21,9 @@ const unbreakable = (text: string) => text.replaceAll('-', '\u2011')
 const heading = computed(() => {
   switch (props.result.outcome) {
     case 'correct':
-      return `Richtig! ${formatSeconds(props.result.timeMs)}`
+      if (!props.result.ear) return `Richtig! ${formatSeconds(props.result.timeMs)}`
+      if (props.result.errors === 0) return 'Richtig gehört!'
+      return `Richtig – nach ${props.result.errors} ${props.result.errors === 1 ? 'Fehlversuch' : 'Fehlversuchen'}`
     case 'gaveUp':
       return 'Lösung'
     case 'skipped':

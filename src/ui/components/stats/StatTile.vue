@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CategoryOverview } from '@/session'
 import { CATEGORY_LABELS } from '../../categories'
-import { formatChange, formatSeconds } from '../../format'
+import { formatChange, formatPercent, formatSeconds } from '../../format'
 import Sparkline from './Sparkline.vue'
 
 const props = defineProps<{ overview: CategoryOverview; selected: boolean }>()
@@ -35,7 +35,11 @@ const direction = computed(() => {
         <Sparkline :values="overview.trend" />
       </span>
     </template>
-    <span v-else class="empty">Noch keine Daten</span>
+    <span v-else-if="!overview.ear" class="empty">Noch keine Daten</span>
+    <span v-if="overview.ear" class="ear">
+      Gehör: {{ formatPercent(overview.ear.overall) }} richtig
+      <template v-if="overview.ear.today !== null"> · heute {{ formatPercent(overview.ear.today) }}</template>
+    </span>
   </button>
 </template>
 
@@ -85,6 +89,10 @@ const direction = computed(() => {
 }
 .delta.slower {
   color: var(--error);
+}
+.ear {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .empty {
   margin-top: auto;
