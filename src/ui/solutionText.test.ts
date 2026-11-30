@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BASE_FILTERS, chordsExercise, intervalsExercise, notesExercise, scalesExercise } from '@/exercises'
-import { solutionNotes, solutionTitle } from './solutionText'
+import { solutionDetails, solutionNotes, solutionTitle } from './solutionText'
 
 const solve = <T extends { id: string }>(
   exercise: { generate: Function; present: Function; solution: Function },
@@ -30,5 +30,18 @@ describe('result page texts', () => {
     expect(solutionNotes(interval, 'german')).toBe('E–Gis')
     const note = solve(notesExercise, { keys: { kind: 'single', keyId: 'G:major' }, clef: 'treble' }, 'note:F#4:treble')
     expect(solutionTitle(note, 'german')).toBe('Fis4')
+  })
+
+  it('says which degree a chord is and what kind of seventh chord', () => {
+    const tonic = solve(chordsExercise, { keys: { kind: 'single', keyId: 'C:major' }, prompt: 'name' }, 'chord:C:major:inv0')
+    expect(solutionDetails(tonic, 'german')).toEqual(['Stufe I in C-Dur'])
+    const g7 = solve(
+      chordsExercise,
+      { keys: { kind: 'maxAccidentals', max: 1 }, prompt: 'name', degrees: [5, 7], chordSizes: ['seventh'] },
+      'chord:G:dom7:inv1',
+    )
+    expect(solutionTitle(g7, 'german')).toBe('1. Umkehrung G7')
+    expect(solutionDetails(g7, 'german')).toEqual(['Dominantseptakkord', 'Stufe V in C-Dur · VII in a-Moll'])
+    expect(solutionNotes(g7, 'german')).toBe('H–D–F–G')
   })
 })

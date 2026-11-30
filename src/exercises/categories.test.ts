@@ -143,3 +143,60 @@ describe('intervals', () => {
     expect(intervalsExercise.present(harmonic, Math.random)).toMatchObject({ kind: 'staff', chords: [[{}, {}]] })
   })
 })
+
+describe('chords on scale degrees, seventh chords and degree prompts', () => {
+  const cMajor = { keys: { kind: 'single' as const, keyId: 'C:major' }, prompt: 'name' as const }
+
+  it('practises only the tonic triads by default', () => {
+    const tasks = chordsExercise.generate(filters({ ...cMajor }))
+    expect(tasks.map((t) => t.id)).toEqual(['chord:C:major:inv0', 'chord:C:major:inv1', 'chord:C:major:inv2'])
+  })
+
+  it('builds the chords of all degrees, with the diminished triad on VII', () => {
+    const tasks = chordsExercise.generate(filters({ ...cMajor, degrees: [1, 2, 3, 4, 5, 6, 7], inversions: [0] }))
+    expect(tasks.map((t) => t.id)).toContain('chord:B:diminished:inv0')
+    expect(tasks).toHaveLength(7)
+  })
+
+  it('adds the 3rd inversion only for seventh chords', () => {
+    const tasks = chordsExercise.generate(filters({ ...cMajor, degrees: [5], chordSizes: ['triad', 'seventh'] }))
+    expect(tasks.map((t) => t.id)).toEqual([
+      'chord:G:major:inv0',
+      'chord:G:major:inv1',
+      'chord:G:major:inv2',
+      'chord:G:dom7:inv0',
+      'chord:G:dom7:inv1',
+      'chord:G:dom7:inv2',
+      'chord:G:dom7:inv3',
+    ])
+    const [g7third] = tasks.slice(-1)
+    const prompt = chordsExercise.present(g7third, Math.random)
+    // F G H D, in any octave.
+    expect(playChord(chordsExercise.createEvaluator(g7third, prompt), [53, 55, 59, 62])).toBe('success')
+    expect(playChord(chordsExercise.createEvaluator(g7third, prompt), [55, 59, 62, 65])).toBe('error')
+  })
+
+  it('names the degrees a chord has in all selected keys', () => {
+    const tasks = chordsExercise.generate(
+      filters({ keys: { kind: 'maxAccidentals', max: 1 }, modes: ['major'], prompt: 'name', degrees: [1, 4, 5], inversions: [0] }),
+    )
+    const cChord = tasks.find((t) => t.id === 'chord:C:major:inv0')!
+    const label = chordsExercise.solution(cChord, chordsExercise.present(cChord, Math.random)).label
+    expect(label.kind === 'chord' && label.functions.map((f) => `${f.degree} ${f.key.tonic.letter}`)).toEqual(['1 C', '4 G', '5 F'])
+  })
+
+  it('asks by degree only when switched on', () => {
+    const also = chordsExercise.generate(filters({ ...cMajor, degrees: [2], inversions: [0], degreePrompts: 'also' }))
+    expect(also.map((t) => t.id)).toEqual(['chord:C:major:deg2:triad:inv0', 'chord:D:minor:inv0'])
+    const only = chordsExercise.generate(filters({ ...cMajor, degrees: [2], inversions: [0], degreePrompts: 'only' }))
+    expect(only.map((t) => t.id)).toEqual(['chord:C:major:deg2:triad:inv0'])
+
+    const [task] = only
+    const prompt = chordsExercise.present(task, Math.random)
+    expect(prompt).toMatchObject({ kind: 'chordDegree', degree: 2, size: 'triad', inversion: 0 })
+    expect(playChord(chordsExercise.createEvaluator(task, prompt), [50, 53, 57])).toBe('success') // D F A
+    const solution = chordsExercise.solution(task, prompt)
+    expect(solutionKeys(solution)).toEqual([62, 65, 69])
+    expect(solution.label).toMatchObject({ kind: 'chord', quality: 'minor', functions: [{ degree: 2 }] })
+  })
+})

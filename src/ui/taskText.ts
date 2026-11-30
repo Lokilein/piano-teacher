@@ -1,5 +1,14 @@
 import { parseTaskId } from '@/exercises'
-import { type NamingSystem, intervalName, inversionName, keyName, pitchClassName, pitchName } from '@/theory'
+import {
+  type NamingSystem,
+  chordName,
+  degreeName,
+  intervalName,
+  inversionName,
+  keyName,
+  pitchClassName,
+  pitchName,
+} from '@/theory'
 
 const CLEF_SHORT = { treble: 'Violin', bass: 'Bass' } as const
 
@@ -13,7 +22,11 @@ export function taskTitle(taskId: string, naming: NamingSystem): string {
     case 'scales':
       return keyName(task.key, naming)
     case 'chords': {
-      const name = `${keyName({ tonic: task.root, mode: task.quality }, naming)}, ${inversionName(task.inversion)}`
+      if (task.degree) {
+        const size = task.degree.size === 'triad' ? 'Dreiklang' : 'Septakkord'
+        return `${degreeName(task.degree.degree, task.degree.key, naming)} (${size}), ${inversionName(task.inversion)}`
+      }
+      const name = chordName(task.root, task.quality, task.inversion, naming)
       return task.lowest ? `${name} · ab ${pitchName(task.lowest, naming)} ${CLEF_SHORT[task.clef!]}` : name
     }
     case 'intervals': {

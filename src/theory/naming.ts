@@ -1,4 +1,4 @@
-import type { ChordQuality, Inversion } from './chords'
+import { type ChordQuality, type Degree, type Inversion, romanNumeral } from './chords'
 import type { IntervalName } from './intervals'
 import type { Key } from './keys'
 import type { Pitch, PitchClass } from './pitch'
@@ -68,7 +68,50 @@ export function inversionName(inversion: Inversion): string {
   return inversion === 0 ? 'Grundstellung' : `${inversion}. Umkehrung`
 }
 
-/** "D-Dur, 1. Umkehrung" / "fis-Moll, Grundstellung". */
+/**
+ * Short chord name: triads like keys ("C-Dur", "c-Moll", "h-vermindert"),
+ * seventh chords as chord symbols ("Cmaj7", "C7", "Cm7", "Hm7♭5").
+ */
+export function chordSymbol(root: PitchClass, quality: ChordQuality, system: NamingSystem): string {
+  const name = pitchClassName(root, system)
+  switch (quality) {
+    case 'major':
+    case 'minor':
+      return keyName({ tonic: root, mode: quality }, system)
+    case 'diminished':
+      return system === 'english' ? `${name} diminished` : `${name.toLowerCase()}-vermindert`
+    case 'maj7':
+      return `${name}maj7`
+    case 'dom7':
+      return `${name}7`
+    case 'min7':
+      return `${name}m7`
+    case 'halfdim7':
+      return `${name}m7♭5`
+  }
+}
+
+const QUALITY_NAMES: Record<ChordQuality, string> = {
+  major: 'Dur-Dreiklang',
+  minor: 'Moll-Dreiklang',
+  diminished: 'verminderter Dreiklang',
+  maj7: 'großer Dur-Septakkord',
+  dom7: 'Dominantseptakkord',
+  min7: 'Moll-Septakkord',
+  halfdim7: 'halbverminderter Septakkord',
+}
+
+/** "Dominantseptakkord" – what kind of chord it is. */
+export function chordQualityName(quality: ChordQuality): string {
+  return QUALITY_NAMES[quality]
+}
+
+/** "D-Dur, 1. Umkehrung" / "C7, 3. Umkehrung". */
 export function chordName(root: PitchClass, quality: ChordQuality, inversion: Inversion, system: NamingSystem): string {
-  return `${keyName({ tonic: root, mode: quality }, system)}, ${inversionName(inversion)}`
+  return `${chordSymbol(root, quality, system)}, ${inversionName(inversion)}`
+}
+
+/** "Stufe II in C-Dur". */
+export function degreeName(degree: Degree, key: Key, system: NamingSystem): string {
+  return `Stufe ${romanNumeral(degree)} in ${keyName(key, system)}`
 }

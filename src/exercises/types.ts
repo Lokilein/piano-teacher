@@ -1,4 +1,16 @@
-import { type ChordQuality, type Clef, type Direction, type IntervalName, type Inversion, type Key, type Pitch, type PitchClass, midiOf } from '@/theory'
+import {
+  type ChordQuality,
+  type ChordSize,
+  type Clef,
+  type Degree,
+  type Direction,
+  type IntervalName,
+  type Inversion,
+  type Key,
+  type Pitch,
+  type PitchClass,
+  midiOf,
+} from '@/theory'
 import type { ExerciseFilters } from './filters'
 
 export type Category = 'notes' | 'scales' | 'chords' | 'intervals'
@@ -22,6 +34,8 @@ export type Prompt =
   /** Only the key signature plus "Dur"/"Moll" – A major and F♯ minor share it. */
   | { kind: 'keySignature'; clef: Clef; key: Key }
   | { kind: 'chordName'; root: PitchClass; quality: ChordQuality; inversion: Inversion }
+  /** "Stufe II in C-Dur" – the chord has to be worked out from the key. */
+  | { kind: 'chordDegree'; key: Key; degree: Degree; size: ChordSize; inversion: Inversion }
   | { kind: 'intervalName'; interval: IntervalName; direction: Direction; start: PitchClass }
 
 /** One key press or release, with the set of keys held after it. */
@@ -49,11 +63,17 @@ export interface Progress {
   keys: number[]
 }
 
+/** The chord is this degree in this key – e.g. C major is I in C major and IV in G major. */
+export interface ChordFunction {
+  key: Key
+  degree: Degree
+}
+
 /** What the task was, for the result page ("1. Umkehrung C-Dur-Akkord"). */
 export type SolutionLabel =
   | { kind: 'note'; pitch: Pitch; anyOctave: boolean }
   | { kind: 'scale'; key: Key }
-  | { kind: 'chord'; root: PitchClass; quality: ChordQuality; inversion: Inversion }
+  | { kind: 'chord'; root: PitchClass; quality: ChordQuality; inversion: Inversion; functions: ChordFunction[] }
   | { kind: 'interval'; interval: IntervalName; direction: Direction }
 
 /** The result page: what it was, and the notes as they are written. */

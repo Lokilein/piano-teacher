@@ -1,5 +1,11 @@
 import {
   type ChordQuality,
+  type ChordSize,
+  type Degree,
+  CHORD_SIZES,
+  DEGREES,
+  diatonicChord,
+  inversionsOf,
   type Clef,
   type Direction,
   type IntervalName,
@@ -23,7 +29,16 @@ import type { PlayMode } from './filters'
 export type TaskDescription =
   | { category: 'notes'; pitchClass: PitchClass; pitch?: Pitch; clef?: Clef }
   | { category: 'scales'; key: Key }
-  | { category: 'chords'; root: PitchClass; quality: ChordQuality; inversion: Inversion; lowest?: Pitch; clef?: Clef }
+  | {
+      category: 'chords'
+      root: PitchClass
+      quality: ChordQuality
+      inversion: Inversion
+      lowest?: Pitch
+      clef?: Clef
+      /** Set for tasks asked by degree ("Stufe II in C-Dur"). */
+      degree?: { key: Key; degree: Degree; size: ChordSize }
+    }
   | {
       category: 'intervals'
       interval: IntervalName
@@ -54,6 +69,7 @@ function parse(parts: string[]): TaskDescription | null {
     case 'scale':
       return { category: 'scales', key: parseKeyId(`${rest[0]}:${rest[1]}`) }
     case 'chord': {
+      if (rest[2]?.startsWith('deg')) return parseDegreeChord(rest)
       const [root, quality, inv, lowest, clefId] = rest
       const inversion = Number(inv.replace('inv', ''))
       if (!CHORD_QUALITIES.includes(quality as ChordQuality) || !INVERSIONS.includes(inversion as Inversion)) return null
@@ -72,6 +88,17 @@ function parse(parts: string[]): TaskDescription | null {
     default:
       return null
   }
+}
+
+/** "chord:C:major:deg2:triad:inv0" – the chord follows from key, degree and size. */
+function parseDegreeChord([tonic, mode, deg, size, inv]: string[]): TaskDescription | null {
+  const degree = Number(deg.replace('deg', '')) as Degree
+  const inversion = Number(inv.replace('inv', '')) as Inversion
+  if (!DEGREES.includes(degree) || !CHORD_SIZES.includes(size as ChordSize)) return null
+  const key = parseKeyId(`${tonic}:${mode}`)
+  const { root, quality } = diatonicChord(key, degree, size as ChordSize)
+  if (!inversionsOf(quality).includes(inversion)) return null
+  return { category: 'chords', root, quality, inversion, degree: { key, degree, size: size as ChordSize } }
 }
 
 function clef(id: string): Clef {

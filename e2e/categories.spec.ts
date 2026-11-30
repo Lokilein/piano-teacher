@@ -127,3 +127,22 @@ test('chord with mouse clicks on the on-screen keyboard: note by note, a wrong c
   await click(27)
   await expect(completed(page)).toContainText('1')
 })
+
+test('chord by scale degree: "Stufe II in C-Dur" is d minor, the result names the degree', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await onlyCMajor(page)
+  await toggleChip(page, 'Stufen', 'II')
+  await page.getByRole('checkbox', { name: 'I', exact: true }).click()
+  await toggleChip(page, 'Umkehrungen', '1. Umkehrung')
+  await page.getByRole('checkbox', { name: '2. Umkehrung', exact: true }).click()
+  await page.getByRole('checkbox', { name: '3. Umkehrung (nur Septakkorde)', exact: true }).click()
+  await choose(page, 'Nach Stufe fragen', 'Nur nach Stufe')
+  await expectTaskCount(page, 1)
+  await start(page)
+
+  await expect(page.getByText('Stufe II in C-Dur')).toBeVisible()
+  await playChord(page, [50, 53, 57]) // D F A
+  await expect(page.locator('.result .title')).toHaveText(/^Grundstellung d.Moll.Akkord$/)
+  await expect(page.locator('.result .detail')).toHaveText('Stufe II in C-Dur')
+  await expect(page.locator('.result .notes')).toHaveText('D–F–A')
+})

@@ -1,5 +1,7 @@
 import {
+  type ChordSize,
   type Clef,
+  type Degree,
   type Direction,
   type IntervalName,
   type Inversion,
@@ -19,6 +21,8 @@ export type PromptFilter = 'staff' | 'name' | 'both'
 export type SelectionMode = 'random' | 'problems' | 'weighted'
 export type DirectionFilter = Direction | 'both'
 export type PlayMode = 'melodic' | 'harmonic'
+/** Chords: asking by scale degree ("Stufe II in C-Dur") is optional. */
+export type DegreePromptFilter = 'off' | 'also' | 'only'
 
 /**
  * All filters in one flat structure. Each category uses the ones that apply to it;
@@ -34,6 +38,11 @@ export interface ExerciseFilters {
   modes: Mode[]
   /** Chords */
   inversions: Inversion[]
+  /** Chords: triads and/or seventh chords. */
+  chordSizes: ChordSize[]
+  /** Chords: the scale degrees whose chords are practised; [1] = the chord on the tonic only. */
+  degrees: Degree[]
+  degreePrompts: DegreePromptFilter
   /** Intervals */
   intervals: IntervalName[]
   direction: DirectionFilter
@@ -49,7 +58,10 @@ export const BASE_FILTERS: ExerciseFilters = {
   prompt: 'both',
   selection: 'random',
   modes: ['major', 'minor'],
-  inversions: [0, 1, 2],
+  inversions: [0, 1, 2, 3],
+  chordSizes: ['triad'],
+  degrees: [1],
+  degreePrompts: 'off',
   intervals: [...INTERVAL_NAMES],
   direction: 'up',
   diatonicOnly: false,

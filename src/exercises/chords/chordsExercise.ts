@@ -1,12 +1,15 @@
 import {
   type ChordQuality,
+  type ChordSize,
   type Clef,
+  type Degree,
   type Inversion,
-  type Key,
   type Pitch,
   type PitchClass,
   chordVoicing,
   chroma,
+  diatonicChord,
+  inversionsOf,
   isInRange,
   keyId,
   midiOf,
@@ -24,20 +27,26 @@ import {
   selectedKeys,
 } from '../filters'
 import { anyOctaveOf, chordEvaluator, exactKey } from '../evaluators'
-import type { Exercise, Prompt, Solution, Task } from '../types'
+import { type ChordFunction, type Exercise, type Prompt, type Solution, type Task, pickRandom } from '../types'
 
 /**
- * The tonic triad of each selected key (D major key → D major chord) in root
- * position or an inversion. On the staff the exact keys count; by name any octave
- * counts, but the voicing must be close and start with the right bass note.
+ * The chords on the selected degrees of each selected key (by default only the
+ * tonic triad: D major key → D major chord), in root position or an inversion.
+ * On the staff the exact keys count; by name or degree any octave counts, but the
+ * voicing must be close and start with the right bass note.
  */
 export type ChordTask = Task & {
   category: 'chords'
   root: PitchClass
   quality: ChordQuality
   inversion: Inversion
-  keyId: string
-} & ({ kind: 'name' } | { kind: 'staff'; voicing: Pitch[]; clef: Clef })
+  /** Degrees this chord has in the selected keys, shown on the result page. */
+  functions: { keyId: string; degree: Degree }[]
+} & (
+    | { kind: 'name' }
+    | { kind: 'staff'; voicing: Pitch[]; clef: Clef }
+    | { kind: 'degree'; keyId: string; degree: Degree; size: ChordSize }
+  )
 
 const LOWEST_ROOT_OCTAVE = 0
 const HIGHEST_ROOT_OCTAVE = 7
@@ -47,32 +56,51 @@ export const chordsExercise: Exercise<ChordTask> = {
   defaultFilters: BASE_FILTERS,
 
   generate(filters: ExerciseFilters): ChordTask[] {
-    const tasks: ChordTask[] = []
+    // The same chord can belong to several keys (C major: I in C, IV in G …); it is one task.
+    const tasks = new Map<string, ChordTask>()
+    const add = (task: ChordTask, fn: { keyId: string; degree: Degree }) => {
+      const existing = tasks.get(task.id) ?? { ...task, functions: [] }
+      if (!existing.functions.some((f) => f.keyId === fn.keyId)) existing.functions.push(fn)
+      tasks.set(task.id, existing)
+    }
+    const byName = filters.degreePrompts !== 'only'
+
     for (const key of selectedKeys(filters.keys, filters.modes)) {
-      for (const inversion of filters.inversions) {
-        const base = {
-          category: 'chords' as const,
-          root: key.tonic,
-          quality: key.mode,
-          inversion,
-          keyId: keyId(key),
-        }
-        const baseId = `chord:${pitchClassId(key.tonic)}:${key.mode}:inv${inversion}`
-        if (includesNamePrompts(filters.prompt)) tasks.push({ ...base, id: baseId, kind: 'name' })
-        if (!includesStaffPrompts(filters.prompt)) continue
-        for (const clef of selectedClefs(filters.clef)) {
-          for (const voicing of voicingsInRange(key, inversion, clef, filters)) {
-            tasks.push({ ...base, id: `${baseId}:${pitchId(voicing[0])}:${clef}`, kind: 'staff', voicing, clef })
+      const fn = (degree: Degree) => ({ keyId: keyId(key), degree })
+      for (const size of filters.chordSizes) {
+        for (const degree of filters.degrees) {
+          const { root, quality } = diatonicChord(key, degree, size)
+          for (const inversion of filters.inversions.filter((i) => inversionsOf(quality).includes(i))) {
+            const base = { category: 'chords' as const, root, quality, inversion, functions: [] }
+            if (filters.degreePrompts !== 'off') {
+              const id = `chord:${keyId(key)}:deg${degree}:${size}:inv${inversion}`
+              add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, size }, fn(degree))
+            }
+            if (!byName) continue
+            const baseId = `chord:${pitchClassId(root)}:${quality}:inv${inversion}`
+            if (includesNamePrompts(filters.prompt)) add({ ...base, id: baseId, kind: 'name' }, fn(degree))
+            if (!includesStaffPrompts(filters.prompt)) continue
+            for (const clef of selectedClefs(filters.clef)) {
+              for (const voicing of voicingsInRange(root, quality, inversion, clef, filters)) {
+                add({ ...base, id: `${baseId}:${pitchId(voicing[0])}:${clef}`, kind: 'staff', voicing, clef }, fn(degree))
+              }
+            }
           }
         }
       }
     }
-    return tasks
+    return [...tasks.values()]
   },
 
-  present(task): Prompt {
-    if (task.kind === 'staff') return { kind: 'staff', clef: task.clef, key: parseKeyId(task.keyId), chords: [task.voicing] }
-    return { kind: 'chordName', root: task.root, quality: task.quality, inversion: task.inversion }
+  present(task, random): Prompt {
+    switch (task.kind) {
+      case 'staff':
+        return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.functions, random).keyId), chords: [task.voicing] }
+      case 'degree':
+        return { kind: 'chordDegree', key: parseKeyId(task.keyId), degree: task.degree, size: task.size, inversion: task.inversion }
+      case 'name':
+        return { kind: 'chordName', root: task.root, quality: task.quality, inversion: task.inversion }
+    }
   },
 
   createEvaluator(task) {
@@ -81,21 +109,25 @@ export const chordsExercise: Exercise<ChordTask> = {
     return chordEvaluator(voicingShape(voicing), lowest)
   },
 
-  solution(task): Solution {
+  solution(task, prompt): Solution {
     const voicing = task.kind === 'staff' ? task.voicing : nameVoicing(task)
+    // Lowest degree first, major before minor: "Stufe I in C-Dur · IV in G-Dur · III in a-Moll".
+    const functions: ChordFunction[] = task.functions
+      .map((f) => ({ key: parseKeyId(f.keyId), degree: f.degree }))
+      .sort((a, b) => a.degree - b.degree || (a.key.mode === b.key.mode ? 0 : a.key.mode === 'major' ? -1 : 1))
     return {
-      label: { kind: 'chord', root: task.root, quality: task.quality, inversion: task.inversion },
+      label: { kind: 'chord', root: task.root, quality: task.quality, inversion: task.inversion, functions },
       chords: [voicing],
       clef: task.kind === 'staff' ? task.clef : undefined,
-      key: parseKeyId(task.keyId),
+      key: prompt.kind === 'staff' || prompt.kind === 'chordDegree' ? prompt.key : functions[0].key,
     }
   },
 }
 
-function voicingsInRange(key: Key, inversion: Inversion, clef: Clef, filters: ExerciseFilters): Pitch[][] {
+function voicingsInRange(root: PitchClass, quality: ChordQuality, inversion: Inversion, clef: Clef, filters: ExerciseFilters): Pitch[][] {
   const result: Pitch[][] = []
   for (let octave = LOWEST_ROOT_OCTAVE; octave <= HIGHEST_ROOT_OCTAVE; octave++) {
-    const voicing = chordVoicing({ ...key.tonic, octave }, key.mode, inversion)
+    const voicing = chordVoicing({ ...root, octave }, quality, inversion)
     const onPiano = voicing.every((p) => midiOf(p) >= 21 && midiOf(p) <= 108)
     if (onPiano && voicing.every((p) => isInRange(p, clef, filters.range))) result.push(voicing)
   }
@@ -106,4 +138,3 @@ function voicingsInRange(key: Key, inversion: Inversion, clef: Clef, filters: Ex
 function nameVoicing(task: ChordTask): Pitch[] {
   return chordVoicing({ ...task.root, octave: 4 }, task.quality, task.inversion)
 }
-

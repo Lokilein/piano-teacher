@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALL_KEYS,
+  DEGREES,
   INTERVAL_NAMES,
+  type Pitch,
   chordName,
+  chordSymbol,
+  chordTones,
+  degreeName,
+  diatonicChord,
+  inversionsOf,
+  parseKeyId,
+  pitchClassName,
+  pitchName,
   chordVoicing,
   intervalSemitones,
   midiOf,
@@ -61,5 +72,51 @@ describe('chords', () => {
   it('names chords', () => {
     expect(chordName(parsePitch('D4'), 'major', 1, 'german')).toBe('D-Dur, 1. Umkehrung')
     expect(chordName(parsePitch('F#4'), 'minor', 0, 'german')).toBe('fis-Moll, Grundstellung')
+  })
+})
+
+describe('seventh chords, diminished triads and scale degrees', () => {
+  const names = (pitches: Pitch[]) => pitches.map((p) => pitchName(p, 'german')).join(' ')
+
+  it('spells diminished and seventh chords as stacked thirds', () => {
+    expect(names(chordTones(parsePitch('B3'), 'diminished'))).toBe('H3 D4 F4')
+    expect(names(chordTones(parsePitch('G3'), 'dom7'))).toBe('G3 H3 D4 F4')
+    expect(names(chordTones(parsePitch('C4'), 'maj7'))).toBe('C4 E4 G4 H4')
+    expect(names(chordTones(parsePitch('D4'), 'min7'))).toBe('D4 F4 A4 C5')
+    expect(names(chordTones(parsePitch('B3'), 'halfdim7'))).toBe('H3 D4 F4 A4')
+  })
+
+  it('has a 3rd inversion only for seventh chords', () => {
+    expect(inversionsOf('major')).toEqual([0, 1, 2])
+    expect(inversionsOf('dom7')).toEqual([0, 1, 2, 3])
+    expect(names(chordVoicing(parsePitch('G3'), 'dom7', 3))).toBe('F4 G4 H4 D5')
+  })
+
+  it('builds the chords on the degrees of C major and A minor', () => {
+    const quality = (key: string, size: 'triad' | 'seventh') =>
+      DEGREES.map((d) => diatonicChord(parseKeyId(key), d, size).quality)
+    expect(quality('C:major', 'triad')).toEqual(['major', 'minor', 'minor', 'major', 'major', 'minor', 'diminished'])
+    expect(quality('C:major', 'seventh')).toEqual(['maj7', 'min7', 'min7', 'maj7', 'dom7', 'min7', 'halfdim7'])
+    expect(quality('A:minor', 'triad')).toEqual(['minor', 'diminished', 'major', 'minor', 'minor', 'major', 'major'])
+    expect(quality('A:minor', 'seventh')).toEqual(['min7', 'halfdim7', 'maj7', 'min7', 'min7', 'maj7', 'dom7'])
+  })
+
+  it('can write every degree chord of every key', () => {
+    for (const key of ALL_KEYS)
+      for (const degree of DEGREES)
+        for (const size of ['triad', 'seventh'] as const) {
+          const chord = diatonicChord(key, degree, size)
+          expect(() => chordTones({ ...chord.root, octave: 4 }, chord.quality)).not.toThrow()
+        }
+    // F♯ major, VII: E♯ diminished – spelled with E♯, not F.
+    expect(pitchClassName(diatonicChord(parseKeyId('F#:major'), 7, 'triad').root, 'german')).toBe('Eis')
+  })
+
+  it('names chords and degrees in German', () => {
+    expect(chordSymbol(parsePitch('B3'), 'diminished', 'german')).toBe('h-vermindert')
+    expect(chordSymbol(parsePitch('F#3'), 'dom7', 'german')).toBe('Fis7')
+    expect(chordSymbol(parsePitch('B3'), 'halfdim7', 'german')).toBe('Hm7♭5')
+    expect(chordName(parsePitch('G3'), 'dom7', 3, 'german')).toBe('G7, 3. Umkehrung')
+    expect(degreeName(2, parseKeyId('C:major'), 'german')).toBe('Stufe II in C-Dur')
   })
 })

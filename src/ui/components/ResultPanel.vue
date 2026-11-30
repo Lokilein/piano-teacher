@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { Result } from '@/session'
 import { clefFor } from '@/theory'
 import { useSettingsStore } from '../stores/settings'
-import { solutionNotes, solutionTitle } from '../solutionText'
+import { solutionDetails, solutionNotes, solutionTitle } from '../solutionText'
 import { formatSeconds } from '../format'
 import StaffDisplay from './StaffDisplay.vue'
 
@@ -35,6 +35,7 @@ const heading = computed(() => {
     <div class="text">
       <div class="heading">{{ heading }}</div>
       <div class="title">{{ unbreakable(solutionTitle(solution, settings.naming)) }}</div>
+      <div v-for="line in solutionDetails(solution, settings.naming)" :key="line" class="detail">{{ line }}</div>
       <div class="notes">{{ solutionNotes(solution, settings.naming) }}</div>
       <button class="primary large" @click="$emit('continue')">Weiter</button>
       <div class="hint">oder beliebige Taste am Piano, Enter oder Leertaste</div>
@@ -77,6 +78,10 @@ const heading = computed(() => {
   font-size: clamp(2rem, 6vh, 3.5rem);
   font-weight: 700;
   line-height: 1.15;
+}
+.detail {
+  font-size: clamp(1.1rem, 3vh, 1.5rem);
+  color: var(--muted);
 }
 .notes {
   font-size: clamp(1.4rem, 4vh, 2.2rem);

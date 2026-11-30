@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Category, ClefFilter, DirectionFilter, ExerciseFilters, PlayMode, PromptFilter, SelectionMode } from '@/exercises'
+import type {
+  Category,
+  ClefFilter,
+  DegreePromptFilter,
+  DirectionFilter,
+  ExerciseFilters,
+  PlayMode,
+  PromptFilter,
+  SelectionMode,
+} from '@/exercises'
 import type { PresetRecord } from '@/storage'
 import {
   ALL_KEYS,
+  type ChordSize,
+  DEGREES,
   type Mode,
   HIGHEST_PIANO_KEY,
   INTERVAL_NAMES,
@@ -13,18 +24,23 @@ import {
   inversionName,
   keyId,
   keyName,
+  romanNumeral,
   signatureFifths,
 } from '@/theory'
 import { storage } from '../services'
 import { useSettingsStore } from '../stores/settings'
 import { plainCopy } from '../plainCopy'
 import {
+  CHORD_SIZE_LABELS,
   CLEF_LABELS,
+  DEGREE_PROMPT_LABELS,
   DIRECTION_LABELS,
   MODE_LABELS,
   PLAY_MODE_LABELS,
   PROMPT_LABELS,
   SELECTION_LABELS,
+  chordSizesSummary,
+  degreesSummary,
   intervalsSummary,
   inversionsSummary,
   keyLabel,
@@ -44,6 +60,9 @@ type SectionId =
   | 'keys'
   | 'modes'
   | 'inversions'
+  | 'chordSizes'
+  | 'degrees'
+  | 'degreePrompts'
   | 'intervals'
   | 'direction'
   | 'playMode'
@@ -58,16 +77,19 @@ type SectionId =
 const SECTIONS: Record<Category, SectionId[]> = {
   notes: ['keys', 'prompt', 'clef', 'range', 'selection', 'presets'],
   scales: ['keys', 'modes', 'prompt', 'clef', 'selection', 'presets'],
-  chords: ['keys', 'modes', 'inversions', 'prompt', 'clef', 'range', 'selection', 'presets'],
+  chords: ['keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'degreePrompts', 'clef', 'range', 'selection', 'presets'],
   intervals: ['keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'clef', 'range', 'selection', 'presets'],
 }
 
 /** Only one row is open at a time, so the list stays short. */
 const openSection = ref<SectionId | null>(null)
 const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
-const usesStaff = computed(() => filters.value.prompt !== 'name')
+/** Chords asked only by degree have no staff and no name prompts. */
+const onlyDegrees = computed(() => props.category === 'chords' && filters.value.degreePrompts === 'only')
+const usesStaff = computed(() => filters.value.prompt !== 'name' && !onlyDegrees.value)
 const shows = (id: SectionId) => {
   if (!SECTIONS[props.category].includes(id)) return false
+  if (id === 'prompt') return !onlyDegrees.value
   return id === 'clef' || id === 'range' ? usesStaff.value : true
 }
 
@@ -79,7 +101,13 @@ const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
 const modeOptions = options<Mode>(MODE_LABELS)
 const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
 const playModeOptions = options<PlayMode>(PLAY_MODE_LABELS)
-const inversionOptions = INVERSIONS.map((value) => ({ value, label: inversionName(value) }))
+const inversionOptions = INVERSIONS.map((value) => ({
+  value,
+  label: value === 3 ? `${inversionName(value)} (nur Septakkorde)` : inversionName(value),
+}))
+const chordSizeOptions = options<ChordSize>(CHORD_SIZE_LABELS)
+const degreeOptions = DEGREES.map((value) => ({ value, label: romanNumeral(value) }))
+const degreePromptOptions = options<DegreePromptFilter>(DEGREE_PROMPT_LABELS)
 const intervalOptions = INTERVAL_NAMES.map((value) => ({ value, label: intervalName(value) }))
 
 const keyMode = computed({
@@ -158,7 +186,7 @@ onMounted(loadPresets)
       :open="openSection === 'keys'"
       @toggle="toggle('keys')"
     >
-      <span v-if="category === 'chords'" class="hint">Geübt wird der Dreiklang auf dem Grundton jeder Tonart.</span>
+      <span v-if="category === 'chords'" class="hint">Geübt werden die Akkorde auf den gewählten Stufen jeder Tonart.</span>
       <ChoiceChips
         v-model="keyMode"
         :options="[
@@ -186,6 +214,31 @@ onMounted(loadPresets)
       @toggle="toggle('modes')"
     >
       <MultiChips v-model="filters.modes" :options="modeOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('chordSizes')"
+      title="Akkordarten"
+      :summary="chordSizesSummary(filters.chordSizes)"
+      :open="openSection === 'chordSizes'"
+      @toggle="toggle('chordSizes')"
+    >
+      <MultiChips v-model="filters.chordSizes" :options="chordSizeOptions" />
+      <span class="hint">Septakkord: Dreiklang plus eine weitere Terz obendrauf, z. B. G–H–D–F.</span>
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('degrees')"
+      title="Stufen"
+      :summary="degreesSummary(filters.degrees)"
+      :open="openSection === 'degrees'"
+      @toggle="toggle('degrees')"
+    >
+      <MultiChips v-model="filters.degrees" :options="degreeOptions" />
+      <span class="hint">
+        Die Akkorde auf den Tönen der Tonleiter, nur aus leitereigenen Tönen. In C-Dur: I = C-Dur, II = d-Moll,
+        V = G-Dur, VII = h-vermindert.
+      </span>
     </FilterSection>
 
     <FilterSection
@@ -253,6 +306,17 @@ onMounted(loadPresets)
       @toggle="toggle('prompt')"
     >
       <ChoiceChips v-model="filters.prompt" :options="promptOptions" />
+    </FilterSection>
+
+    <FilterSection
+      v-if="shows('degreePrompts')"
+      title="Nach Stufe fragen"
+      :summary="DEGREE_PROMPT_LABELS[filters.degreePrompts]"
+      :open="openSection === 'degreePrompts'"
+      @toggle="toggle('degreePrompts')"
+    >
+      <ChoiceChips v-model="filters.degreePrompts" :options="degreePromptOptions" />
+      <span class="hint">Zum Beispiel „Stufe II in C-Dur“ – den Akkord musst du dir aus der Tonart herleiten.</span>
     </FilterSection>
 
     <FilterSection

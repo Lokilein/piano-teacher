@@ -1,6 +1,7 @@
 import type {
   Category,
   ClefFilter,
+  DegreePromptFilter,
   DirectionFilter,
   ExerciseFilters,
   PlayMode,
@@ -8,17 +9,22 @@ import type {
   SelectionMode,
 } from '@/exercises'
 import {
+  type ChordSize,
+  type Degree,
   type IntervalName,
   type Inversion,
   type Mode,
   type NamingSystem,
   C_MAJOR,
+  DEGREES,
+  INVERSIONS,
   INTERVAL_NAMES,
   intervalName,
   inversionName,
   keyName,
   parseKeyId,
   pitchName,
+  romanNumeral,
   spellInKey,
 } from '@/theory'
 
@@ -63,8 +69,26 @@ export function modesSummary(modes: readonly Mode[]): string {
 }
 
 export function inversionsSummary(inversions: readonly Inversion[]): string {
-  if (inversions.length === 3) return 'Alle'
+  if (inversions.length === INVERSIONS.length) return 'Alle'
   return [...inversions].sort().map(inversionName).join(', ')
+}
+
+export const CHORD_SIZE_LABELS: Record<ChordSize, string> = { triad: 'Dreiklänge', seventh: 'Septakkorde' }
+
+export function chordSizesSummary(sizes: readonly ChordSize[]): string {
+  return sizes.length === 2 ? 'Dreiklänge und Septakkorde' : CHORD_SIZE_LABELS[sizes[0]]
+}
+
+export function degreesSummary(degrees: readonly Degree[]): string {
+  if (degrees.length === DEGREES.length) return 'Alle Stufen (I–VII)'
+  if (degrees.length === 1 && degrees[0] === 1) return 'Nur I (auf dem Grundton)'
+  return [...degrees].sort().map(romanNumeral).join(', ')
+}
+
+export const DEGREE_PROMPT_LABELS: Record<DegreePromptFilter, string> = {
+  off: 'Nein',
+  also: 'Zusätzlich',
+  only: 'Nur nach Stufe',
 }
 
 export function intervalsSummary(intervals: readonly IntervalName[]): string {

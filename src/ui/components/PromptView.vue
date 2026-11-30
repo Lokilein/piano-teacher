@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Prompt } from '@/exercises'
-import { intervalName, inversionName, keyName, pitchClassName } from '@/theory'
+import { chordQualityName, chordSymbol, intervalName, inversionName, keyName, pitchClassName, romanNumeral } from '@/theory'
 import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 import StaffDisplay from './StaffDisplay.vue'
@@ -26,8 +26,16 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
       return { main: pitchClassName(p.pitchClass, naming) }
     case 'scaleName':
       return { main: keyName(p.key, naming), sub: 'Tonleiter, eine Oktave aufwärts' }
-    case 'chordName':
-      return { main: keyName({ tonic: p.root, mode: p.quality }, naming), sub: inversionName(p.inversion) }
+    case 'chordName': {
+      const triad = p.quality === 'major' || p.quality === 'minor'
+      const sub = triad ? inversionName(p.inversion) : `${chordQualityName(p.quality)} · ${inversionName(p.inversion)}`
+      return { main: chordSymbol(p.root, p.quality, naming), sub }
+    }
+    case 'chordDegree':
+      return {
+        main: `Stufe ${romanNumeral(p.degree)} in ${keyName(p.key, naming)}`,
+        sub: `${p.size === 'triad' ? 'Dreiklang' : 'Septakkord'} · ${inversionName(p.inversion)}`,
+      }
     case 'intervalName':
       return {
         main: intervalName(p.interval),

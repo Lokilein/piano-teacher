@@ -19,7 +19,7 @@ export interface CategoryTile {
 export const CATEGORY_TILES: CategoryTile[] = [
   { mode: 'notes', description: 'Einzelne Noten im Schlüssel oder als Name finden' },
   { mode: 'scales', description: 'Dur und natürliches Moll, eine Oktave aufwärts' },
-  { mode: 'chords', description: 'Dur- und Moll-Dreiklänge mit Umkehrungen' },
+  { mode: 'chords', description: 'Dreiklänge und Septakkorde, mit Umkehrungen und Stufen' },
   { mode: 'intervals', description: 'Von der Sekunde bis zur Oktave, nacheinander oder zusammen' },
   { mode: 'mix', description: 'Zufällige Mischung aus den gewählten Kategorien' },
 ]
