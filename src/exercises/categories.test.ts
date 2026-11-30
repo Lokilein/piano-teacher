@@ -221,3 +221,24 @@ describe('sus chords', () => {
     expect(playChord(chordsExercise.createEvaluator(csus4, prompt), [48, 52, 55])).toBe('error') // C E G
   })
 })
+
+describe('augmented triads', () => {
+  it('builds them on the notes of the chosen degrees, root position, no degree prompts', () => {
+    const tasks = chordsExercise.generate(
+      filters({ keys: { kind: 'single', keyId: 'C:major' }, prompt: 'name', chordSizes: ['augmented'], degrees: [1, 5], degreePrompts: 'also' }),
+    )
+    expect(tasks.map((t) => t.id)).toEqual(['chord:C:augmented:inv0', 'chord:G:augmented:inv0'])
+    const [caug] = tasks
+    const prompt = chordsExercise.present(caug, Math.random)
+    expect(playChord(chordsExercise.createEvaluator(caug, prompt), [48, 52, 56])).toBe('success') // C E G#
+    expect(chordsExercise.solution(caug, prompt).label).toMatchObject({ quality: 'augmented', functions: [] })
+  })
+
+  it('skips chords that cannot be written and stays clear of all keys and degrees', () => {
+    const all = chordsExercise.generate(
+      filters({ keys: { kind: 'maxAccidentals', max: 7 }, chordSizes: ['augmented'], degrees: [1, 2, 3, 4, 5, 6, 7] }),
+    )
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.every((t) => t.inversion === 0)).toBe(true)
+  })
+})

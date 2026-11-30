@@ -6,7 +6,7 @@ import { type Accidental, type Pitch, type PitchClass, chroma, diatonicIndex, mi
  * letter steps and semitones above the root, so it is always spelled right:
  * B diminished = B–D–F (not B–D–E♯), Csus4 = C–F–G.
  */
-export const CHORD_QUALITIES = ['major', 'minor', 'diminished', 'maj7', 'dom7', 'min7', 'halfdim7', 'sus2', 'sus4'] as const
+export const CHORD_QUALITIES = ['major', 'minor', 'diminished', 'augmented', 'maj7', 'dom7', 'min7', 'halfdim7', 'sus2', 'sus4'] as const
 export type ChordQuality = (typeof CHORD_QUALITIES)[number]
 
 interface ChordTone {
@@ -22,6 +22,7 @@ const STRUCTURES: Record<ChordQuality, ChordTone[]> = {
   major: [third(4), fifth(7)],
   minor: [third(3), fifth(7)],
   diminished: [third(3), fifth(6)],
+  augmented: [third(4), fifth(8)],
   maj7: [third(4), fifth(7), seventh(11)],
   dom7: [third(4), fifth(7), seventh(10)],
   min7: [third(3), fifth(7), seventh(10)],
@@ -31,11 +32,13 @@ const STRUCTURES: Record<ChordQuality, ChordTone[]> = {
   sus4: [{ steps: 3, semitones: 5 }, fifth(7)],
 }
 
-export type ChordSize = 'triad' | 'seventh' | 'sus'
-export const CHORD_SIZES: readonly ChordSize[] = ['triad', 'seventh', 'sus']
+/** How chords are chosen in the filter; augmented triads are no degree chord, so they are their own group. */
+export type ChordSize = 'triad' | 'seventh' | 'sus' | 'augmented'
+export const CHORD_SIZES: readonly ChordSize[] = ['triad', 'seventh', 'sus', 'augmented']
 
 export function chordSize(quality: ChordQuality): ChordSize {
   if (quality === 'sus2' || quality === 'sus4') return 'sus'
+  if (quality === 'augmented') return 'augmented'
   return STRUCTURES[quality].length === 2 ? 'triad' : 'seventh'
 }
 
@@ -43,7 +46,9 @@ export function chordSize(quality: ChordQuality): ChordSize {
 export type DegreeChordKind = 'triad' | 'seventh' | 'sus2' | 'sus4'
 export const DEGREE_CHORD_KINDS: readonly DegreeChordKind[] = ['triad', 'seventh', 'sus2', 'sus4']
 
+/** Augmented triads do not occur in major or natural minor, so they have no degree kind. */
 export function degreeChordKinds(size: ChordSize): DegreeChordKind[] {
+  if (size === 'augmented') return []
   return size === 'sus' ? ['sus2', 'sus4'] : [size]
 }
 
@@ -59,12 +64,23 @@ export const INVERSIONS = [0, 1, 2, 3] as const
 export type Inversion = (typeof INVERSIONS)[number]
 
 /**
- * Sus chords only in root position: inverted they turn into other sus chords
- * (Csus2 in 1st inversion D–G–C is Gsus4 in 2nd inversion) and could not be told apart.
+ * Sus and augmented chords only in root position: inverted they lie on the same keys
+ * as another chord of their kind (Csus2 1st inversion D–G–C = Gsus4 2nd inversion;
+ * C+ 1st inversion E–G♯–C = E+ E–G♯–B♯) and could not be told apart.
  */
 export function inversionsOf(quality: ChordQuality): Inversion[] {
-  if (chordSize(quality) === 'sus') return [0]
+  if (chordSize(quality) === 'sus' || quality === 'augmented') return [0]
   return INVERSIONS.filter((i) => i <= STRUCTURES[quality].length)
+}
+
+/** False if a chord tone would need a triple sharp or flat (e.g. H♯ augmented). */
+export function isWritable(root: PitchClass, quality: ChordQuality): boolean {
+  try {
+    chordTones({ ...root, octave: 4 }, quality)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Chord tones in root position, starting at the given root. */

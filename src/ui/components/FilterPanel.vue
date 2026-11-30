@@ -229,6 +229,10 @@ onMounted(loadPresets)
         sus-Akkord: Sekunde (sus2, C–D–G) oder Quarte (sus4, C–F–G) statt der Terz. Nur in Grundstellung, denn
         umgekehrt wird daraus ein anderer sus-Akkord.
       </span>
+      <span class="hint">
+        Übermäßiger Dreiklang: zwei große Terzen (C–E–Gis), gebaut auf den Tönen der gewählten Stufen. Nur in
+        Grundstellung und nicht nach Stufe abfragbar, denn in Dur und natürlichem Moll ist er keine Stufe.
+      </span>
     </FilterSection>
 
     <FilterSection

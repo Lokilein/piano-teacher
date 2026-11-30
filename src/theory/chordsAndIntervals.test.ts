@@ -10,6 +10,8 @@ import {
   degreeName,
   diatonicChord,
   inversionsOf,
+  isWritable,
+  parsePitchClass,
   parseKeyId,
   pitchClassName,
   pitchName,
@@ -147,5 +149,15 @@ describe('seventh chords, diminished triads and scale degrees', () => {
     expect(between('G4', 'C5')).toBe('reine Quarte')
     expect(between('C4', 'C5')).toBe('reine Oktave')
     expect(between('C4', 'Bb4')).toBe('kleine Septime')
+  })
+
+  it('builds augmented triads from two major thirds, root position only', () => {
+    expect(names(chordTones(parsePitch('C4'), 'augmented'))).toBe('C4 E4 Gis4')
+    expect(names(chordTones(parsePitch('E4'), 'augmented'))).toBe('E4 Gis4 His4')
+    expect(inversionsOf('augmented')).toEqual([0])
+    expect(chordSymbol(parsePitch('C4'), 'augmented', 'german')).toBe('C-übermäßig')
+    expect(isWritable(parsePitchClass('B#'), 'augmented')).toBe(false)
+    expect(pitchClassName(parsePitchClass('B#'), 'german')).toBe('His')
+    expect(pitchClassName(parsePitchClass('B##'), 'german')).toBe('Hisis')
   })
 })

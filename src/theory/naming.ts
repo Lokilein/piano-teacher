@@ -6,11 +6,13 @@ import { type Pitch, type PitchClass, diatonicIndex, midiOf } from './pitch'
 export type NamingSystem = 'german' | 'english'
 
 /**
- * German names are irregular around B: the English B is "H", B♭ is "B", and the
+ * German names are irregular around B: the English B is "H" (B♯ "His"), B♭ is "B", and the
  * flats of E and A contract ("Es", "As" instead of "Ees", "Aes").
  */
 const GERMAN_SPECIAL: Record<string, string> = {
   'B:0': 'H',
+  'B:1': 'His',
+  'B:2': 'Hisis',
   'B:-1': 'B',
   'B:-2': 'Heses',
   'E:-1': 'Es',
@@ -80,6 +82,8 @@ export function chordSymbol(root: PitchClass, quality: ChordQuality, system: Nam
       return keyName({ tonic: root, mode: quality }, system)
     case 'diminished':
       return system === 'english' ? `${name} diminished` : `${name.toLowerCase()}-vermindert`
+    case 'augmented':
+      return system === 'english' ? `${name} augmented` : `${name}-übermäßig`
     case 'maj7':
       return `${name}maj7`
     case 'dom7':
@@ -98,6 +102,7 @@ const QUALITY_NAMES: Record<ChordQuality, string> = {
   major: 'Dur-Dreiklang',
   minor: 'Moll-Dreiklang',
   diminished: 'verminderter Dreiklang',
+  augmented: 'übermäßiger Dreiklang',
   maj7: 'großer Dur-Septakkord',
   dom7: 'Dominantseptakkord',
   min7: 'Moll-Septakkord',

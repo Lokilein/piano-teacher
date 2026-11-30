@@ -6,17 +6,20 @@ import {
   type Inversion,
   type Pitch,
   type PitchClass,
+  C_MAJOR,
   chordVoicing,
   chroma,
   degreeChordKinds,
   diatonicChord,
   inversionsOf,
   isInRange,
+  isWritable,
   keyId,
   midiOf,
   parseKeyId,
   pitchClassId,
   pitchId,
+  scalePitchClasses,
   voicingShape,
 } from '@/theory'
 import {
@@ -59,9 +62,9 @@ export const chordsExercise: Exercise<ChordTask> = {
   generate(filters: ExerciseFilters): ChordTask[] {
     // The same chord can belong to several keys (C major: I in C, IV in G …); it is one task.
     const tasks = new Map<string, ChordTask>()
-    const add = (task: ChordTask, fn: { keyId: string; degree: Degree }) => {
+    const add = (task: ChordTask, fn: { keyId: string; degree: Degree } | null) => {
       const existing = tasks.get(task.id) ?? { ...task, functions: [] }
-      if (!existing.functions.some((f) => f.keyId === fn.keyId)) existing.functions.push(fn)
+      if (fn && !existing.functions.some((f) => f.keyId === fn.keyId)) existing.functions.push(fn)
       tasks.set(task.id, existing)
     }
     const byName = filters.degreePrompts !== 'only'
@@ -79,20 +82,31 @@ export const chordsExercise: Exercise<ChordTask> = {
               const id = `chord:${keyId(key)}:deg${degree}:${chordKind}:inv${inversion}`
               add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, chordKind }, fn(degree))
             }
-            if (!byName) continue
-            const baseId = `chord:${pitchClassId(root)}:${quality}:inv${inversion}`
-            if (includesNamePrompts(filters.prompt)) add({ ...base, id: baseId, kind: 'name' }, fn(degree))
-            if (!includesStaffPrompts(filters.prompt)) continue
-            for (const clef of selectedClefs(filters.clef)) {
-              for (const voicing of voicingsInRange(root, quality, inversion, clef, filters)) {
-                add({ ...base, id: `${baseId}:${pitchId(voicing[0])}:${clef}`, kind: 'staff', voicing, clef }, fn(degree))
-              }
-            }
+            if (byName) addNamed(root, quality, inversion, fn(degree))
           }
+        }
+      }
+      // Augmented triads are no degree chord; they are built on the notes of the chosen degrees.
+      if (filters.chordSizes.includes('augmented') && byName && filters.inversions.includes(0)) {
+        for (const degree of filters.degrees) {
+          const root = scalePitchClasses(key)[degree - 1]
+          if (isWritable(root, 'augmented')) addNamed(root, 'augmented', 0, null)
         }
       }
     }
     return [...tasks.values()]
+
+    function addNamed(root: PitchClass, quality: ChordQuality, inversion: Inversion, fn: { keyId: string; degree: Degree } | null) {
+      const base = { category: 'chords' as const, root, quality, inversion, functions: [] }
+      const baseId = `chord:${pitchClassId(root)}:${quality}:inv${inversion}`
+      if (includesNamePrompts(filters.prompt)) add({ ...base, id: baseId, kind: 'name' }, fn)
+      if (!includesStaffPrompts(filters.prompt)) return
+      for (const clef of selectedClefs(filters.clef)) {
+        for (const voicing of voicingsInRange(root, quality, inversion, clef, filters)) {
+          add({ ...base, id: `${baseId}:${pitchId(voicing[0])}:${clef}`, kind: 'staff', voicing, clef }, fn)
+        }
+      }
+    }
   },
 
   present(task, random): Prompt {
@@ -122,7 +136,7 @@ export const chordsExercise: Exercise<ChordTask> = {
       label: { kind: 'chord', root: task.root, quality: task.quality, inversion: task.inversion, functions },
       chords: [voicing],
       clef: task.kind === 'staff' ? task.clef : undefined,
-      key: prompt.kind === 'staff' || prompt.kind === 'chordDegree' ? prompt.key : functions[0].key,
+      key: prompt.kind === 'staff' || prompt.kind === 'chordDegree' ? prompt.key : (functions[0]?.key ?? C_MAJOR),
     }
   },
 }

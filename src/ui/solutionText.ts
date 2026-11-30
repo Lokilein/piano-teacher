@@ -30,7 +30,7 @@ export function solutionDetails(solution: Solution, naming: NamingSystem): strin
   if (label.kind !== 'chord') return []
   const lines: string[] = []
   if (label.quality !== 'major' && label.quality !== 'minor') lines.push(chordQualityName(label.quality))
-  if (label.functions.length > 0) lines.push(functionsText(label.functions, naming))
+  lines.push(label.functions.length > 0 ? functionsText(label.functions, naming) : 'Keine Stufe in Dur oder natürlichem Moll')
   return lines
 }
 

@@ -37,7 +37,7 @@ describe('parseTaskId', () => {
 
   it('returns null for unknown formats', () => {
     expect(parseTaskId('sevenths:C:dom7')).toBeNull()
-    expect(parseTaskId('chord:C:augmented:inv0')).toBeNull()
+    expect(parseTaskId('chord:C:power:inv0')).toBeNull()
     expect(parseTaskId('note:X9:treble')).toBeNull()
   })
 })

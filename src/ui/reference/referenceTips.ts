@@ -48,6 +48,11 @@ export const CHORD_INFO: Record<ChordQuality, ChordInfo> = {
     derive: 'Moll-Akkord mit Quinte einen Halbton tiefer',
     tip: 'Klingt gespannt; auf weißen Tasten nur H–D–F (Stufe VII in C-Dur).',
   },
+  augmented: {
+    formula: 'Grundton + große Terz + große Terz',
+    derive: 'Dur-Akkord mit Quinte einen Halbton höher',
+    tip: 'Teilt die Oktave in drei gleiche Teile – es gibt nur vier verschiedene. Kommt erst im harmonischen Moll als Stufe vor (III in a-Moll: C–E–Gis).',
+  },
   maj7: {
     formula: 'Grundton + große Terz + kleine Terz + große Terz',
     derive: 'Dur-Akkord + große Septime (ein Halbton unter dem oberen Grundton)',

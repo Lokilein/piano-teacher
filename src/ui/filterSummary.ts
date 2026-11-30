@@ -74,7 +74,9 @@ export function inversionsSummary(inversions: readonly Inversion[]): string {
   return [...inversions].sort().map(inversionName).join(', ')
 }
 
-export const CHORD_SIZE_LABELS: Record<ChordSize, string> = { triad: 'Dreiklänge', seventh: 'Septakkorde', sus: 'sus-Akkorde' }
+export const CHORD_SIZE_LABELS: Record<ChordSize, string> = { triad: 'Dreiklänge', seventh: 'Septakkorde', sus: 'sus-Akkorde',
+  augmented: 'Übermäßige Dreiklänge',
+}
 
 export function chordSizesSummary(sizes: readonly ChordSize[]): string {
   const labels = CHORD_SIZES.filter((s) => sizes.includes(s)).map((s) => CHORD_SIZE_LABELS[s])
