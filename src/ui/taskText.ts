@@ -2,6 +2,7 @@ import { parseTaskId } from '@/exercises'
 import {
   type NamingSystem,
   chordName,
+  degreeChordKindName,
   degreeName,
   intervalName,
   inversionName,
@@ -23,8 +24,8 @@ export function taskTitle(taskId: string, naming: NamingSystem): string {
       return keyName(task.key, naming)
     case 'chords': {
       if (task.degree) {
-        const size = task.degree.size === 'triad' ? 'Dreiklang' : 'Septakkord'
-        return `${degreeName(task.degree.degree, task.degree.key, naming)} (${size}), ${inversionName(task.inversion)}`
+        const kind = degreeChordKindName(task.degree.chordKind)
+        return `${degreeName(task.degree.degree, task.degree.key, naming)} (${kind}), ${inversionName(task.inversion)}`
       }
       const name = chordName(task.root, task.quality, task.inversion, naming)
       return task.lowest ? `${name} · ab ${pitchName(task.lowest, naming)} ${CLEF_SHORT[task.clef!]}` : name

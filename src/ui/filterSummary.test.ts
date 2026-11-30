@@ -19,6 +19,7 @@ describe('filter summaries', () => {
     expect(degreesSummary(BASE_FILTERS.degrees)).toBe('Nur I (auf dem Grundton)')
     expect(degreesSummary([5, 1, 4])).toBe('I, IV, V')
     expect(chordSizesSummary(BASE_FILTERS.chordSizes)).toBe('Dreiklänge')
+    expect(chordSizesSummary(['sus', 'triad', 'seventh'])).toBe('Dreiklänge, Septakkorde und sus-Akkorde')
     expect(intervalsSummary(['P5', 'M3'])).toBe('große Terz, reine Quinte')
     expect(intervalsSummary(['m2', 'M2', 'm3'])).toBe('3 ausgewählt')
   })

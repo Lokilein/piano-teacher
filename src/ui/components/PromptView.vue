@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Prompt } from '@/exercises'
-import { chordQualityName, chordSymbol, intervalName, inversionName, keyName, pitchClassName, romanNumeral } from '@/theory'
+import { chordQualityName, chordSymbol, degreeChordKindName, intervalName, inversionName, keyName, pitchClassName, romanNumeral } from '@/theory'
 import { useSettingsStore } from '../stores/settings'
 import type { StaffStatus } from '../notation/renderStaff'
 import StaffDisplay from './StaffDisplay.vue'
@@ -34,7 +34,7 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
     case 'chordDegree':
       return {
         main: `Stufe ${romanNumeral(p.degree)} in ${keyName(p.key, naming)}`,
-        sub: `${p.size === 'triad' ? 'Dreiklang' : 'Septakkord'} · ${inversionName(p.inversion)}`,
+        sub: `${degreeChordKindName(p.chordKind)} · ${inversionName(p.inversion)}`,
       }
     case 'intervalName':
       return {

@@ -16,6 +16,7 @@ import {
   type Mode,
   type NamingSystem,
   C_MAJOR,
+  CHORD_SIZES,
   DEGREES,
   INVERSIONS,
   INTERVAL_NAMES,
@@ -73,10 +74,11 @@ export function inversionsSummary(inversions: readonly Inversion[]): string {
   return [...inversions].sort().map(inversionName).join(', ')
 }
 
-export const CHORD_SIZE_LABELS: Record<ChordSize, string> = { triad: 'Dreiklänge', seventh: 'Septakkorde' }
+export const CHORD_SIZE_LABELS: Record<ChordSize, string> = { triad: 'Dreiklänge', seventh: 'Septakkorde', sus: 'sus-Akkorde' }
 
 export function chordSizesSummary(sizes: readonly ChordSize[]): string {
-  return sizes.length === 2 ? 'Dreiklänge und Septakkorde' : CHORD_SIZE_LABELS[sizes[0]]
+  const labels = CHORD_SIZES.filter((s) => sizes.includes(s)).map((s) => CHORD_SIZE_LABELS[s])
+  return labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} und ${labels.at(-1)}`
 }
 
 export function degreesSummary(degrees: readonly Degree[]): string {

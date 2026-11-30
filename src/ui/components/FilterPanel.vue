@@ -225,6 +225,10 @@ onMounted(loadPresets)
     >
       <MultiChips v-model="filters.chordSizes" :options="chordSizeOptions" />
       <span class="hint">Septakkord: Dreiklang plus eine weitere Terz obendrauf, z. B. G–H–D–F.</span>
+      <span class="hint">
+        sus-Akkord: Sekunde (sus2, C–D–G) oder Quarte (sus4, C–F–G) statt der Terz. Nur in Grundstellung, denn
+        umgekehrt wird daraus ein anderer sus-Akkord.
+      </span>
     </FilterSection>
 
     <FilterSection

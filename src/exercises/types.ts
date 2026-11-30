@@ -1,6 +1,6 @@
 import {
   type ChordQuality,
-  type ChordSize,
+  type DegreeChordKind,
   type Clef,
   type Degree,
   type Direction,
@@ -35,7 +35,7 @@ export type Prompt =
   | { kind: 'keySignature'; clef: Clef; key: Key }
   | { kind: 'chordName'; root: PitchClass; quality: ChordQuality; inversion: Inversion }
   /** "Stufe II in C-Dur" – the chord has to be worked out from the key. */
-  | { kind: 'chordDegree'; key: Key; degree: Degree; size: ChordSize; inversion: Inversion }
+  | { kind: 'chordDegree'; key: Key; degree: Degree; chordKind: DegreeChordKind; inversion: Inversion }
   | { kind: 'intervalName'; interval: IntervalName; direction: Direction; start: PitchClass }
 
 /** One key press or release, with the set of keys held after it. */

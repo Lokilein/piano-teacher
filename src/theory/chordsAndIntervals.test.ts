@@ -94,7 +94,7 @@ describe('seventh chords, diminished triads and scale degrees', () => {
 
   it('builds the chords on the degrees of C major and A minor', () => {
     const quality = (key: string, size: 'triad' | 'seventh') =>
-      DEGREES.map((d) => diatonicChord(parseKeyId(key), d, size).quality)
+      DEGREES.map((d) => diatonicChord(parseKeyId(key), d, size)!.quality)
     expect(quality('C:major', 'triad')).toEqual(['major', 'minor', 'minor', 'major', 'major', 'minor', 'diminished'])
     expect(quality('C:major', 'seventh')).toEqual(['maj7', 'min7', 'min7', 'maj7', 'dom7', 'min7', 'halfdim7'])
     expect(quality('A:minor', 'triad')).toEqual(['minor', 'diminished', 'major', 'minor', 'minor', 'major', 'major'])
@@ -105,11 +105,11 @@ describe('seventh chords, diminished triads and scale degrees', () => {
     for (const key of ALL_KEYS)
       for (const degree of DEGREES)
         for (const size of ['triad', 'seventh'] as const) {
-          const chord = diatonicChord(key, degree, size)
+          const chord = diatonicChord(key, degree, size)!
           expect(() => chordTones({ ...chord.root, octave: 4 }, chord.quality)).not.toThrow()
         }
     // F♯ major, VII: E♯ diminished – spelled with E♯, not F.
-    expect(pitchClassName(diatonicChord(parseKeyId('F#:major'), 7, 'triad').root, 'german')).toBe('Eis')
+    expect(pitchClassName(diatonicChord(parseKeyId('F#:major'), 7, 'triad')!.root, 'german')).toBe('Eis')
   })
 
   it('names chords and degrees in German', () => {
@@ -118,5 +118,22 @@ describe('seventh chords, diminished triads and scale degrees', () => {
     expect(chordSymbol(parsePitch('B3'), 'halfdim7', 'german')).toBe('Hm7♭5')
     expect(chordName(parsePitch('G3'), 'dom7', 3, 'german')).toBe('G7, 3. Umkehrung')
     expect(degreeName(2, parseKeyId('C:major'), 'german')).toBe('Stufe II in C-Dur')
+  })
+
+  it('builds sus chords with second or fourth instead of the third, only in root position', () => {
+    expect(names(chordTones(parsePitch('C4'), 'sus2'))).toBe('C4 D4 G4')
+    expect(names(chordTones(parsePitch('C4'), 'sus4'))).toBe('C4 F4 G4')
+    expect(names(chordTones(parsePitch('B3'), 'sus4'))).toBe('H3 E4 Fis4')
+    expect(inversionsOf('sus4')).toEqual([0])
+    expect(chordSymbol(parsePitch('F#3'), 'sus4', 'german')).toBe('Fissus4')
+  })
+
+  it('has sus chords on a degree only where the scale provides them', () => {
+    const sus = (kind: 'sus2' | 'sus4') =>
+      DEGREES.map((d) => diatonicChord(parseKeyId('C:major'), d, kind)?.quality ?? '–').join(' ')
+    // sus4 on IV would need B♭, on VII F♯; sus2 on III would need F♯, on VII C♯.
+    expect(sus('sus4')).toBe('sus4 sus4 sus4 – sus4 sus4 –')
+    expect(sus('sus2')).toBe('sus2 sus2 – sus2 sus2 sus2 –')
+    for (const key of ALL_KEYS) expect(diatonicChord(key, 1, 'sus4')).not.toBeNull()
   })
 })

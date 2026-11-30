@@ -1,8 +1,8 @@
 import {
   type ChordQuality,
-  type ChordSize,
+  type DegreeChordKind,
   type Degree,
-  CHORD_SIZES,
+  DEGREE_CHORD_KINDS,
   DEGREES,
   diatonicChord,
   inversionsOf,
@@ -37,7 +37,7 @@ export type TaskDescription =
       lowest?: Pitch
       clef?: Clef
       /** Set for tasks asked by degree ("Stufe II in C-Dur"). */
-      degree?: { key: Key; degree: Degree; size: ChordSize }
+      degree?: { key: Key; degree: Degree; chordKind: DegreeChordKind }
     }
   | {
       category: 'intervals'
@@ -90,15 +90,16 @@ function parse(parts: string[]): TaskDescription | null {
   }
 }
 
-/** "chord:C:major:deg2:triad:inv0" – the chord follows from key, degree and size. */
-function parseDegreeChord([tonic, mode, deg, size, inv]: string[]): TaskDescription | null {
+/** "chord:C:major:deg2:triad:inv0" – the chord follows from key, degree and kind. */
+function parseDegreeChord([tonic, mode, deg, kind, inv]: string[]): TaskDescription | null {
   const degree = Number(deg.replace('deg', '')) as Degree
   const inversion = Number(inv.replace('inv', '')) as Inversion
-  if (!DEGREES.includes(degree) || !CHORD_SIZES.includes(size as ChordSize)) return null
+  if (!DEGREES.includes(degree) || !DEGREE_CHORD_KINDS.includes(kind as DegreeChordKind)) return null
   const key = parseKeyId(`${tonic}:${mode}`)
-  const { root, quality } = diatonicChord(key, degree, size as ChordSize)
-  if (!inversionsOf(quality).includes(inversion)) return null
-  return { category: 'chords', root, quality, inversion, degree: { key, degree, size: size as ChordSize } }
+  const chord = diatonicChord(key, degree, kind as DegreeChordKind)
+  if (!chord || !inversionsOf(chord.quality).includes(inversion)) return null
+  const { root, quality } = chord
+  return { category: 'chords', root, quality, inversion, degree: { key, degree, chordKind: kind as DegreeChordKind } }
 }
 
 function clef(id: string): Clef {

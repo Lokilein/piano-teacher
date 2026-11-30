@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEGREES } from '@/theory'
+import { CHORD_SIZES, DEGREES } from '@/theory'
 import { BASE_FILTERS, CATEGORIES, exerciseFor } from './index'
 import { parseTaskId } from './taskIds'
 
@@ -9,7 +9,7 @@ describe('parseTaskId', () => {
       ...BASE_FILTERS,
       keys: { kind: 'maxAccidentals' as const, max: 7 },
       playMode: 'harmonic' as const,
-      chordSizes: ['triad' as const, 'seventh' as const],
+      chordSizes: [...CHORD_SIZES],
       degrees: [...DEGREES],
       degreePrompts: 'also' as const,
     }
@@ -28,7 +28,7 @@ describe('parseTaskId', () => {
       root: { letter: 'B', accidental: 0 },
       quality: 'halfdim7',
       inversion: 3,
-      degree: { degree: 7, size: 'seventh' },
+      degree: { degree: 7, chordKind: 'seventh' },
     })
     expect(parseTaskId('chord:C:major:deg7:triad:inv3')).toBeNull()
     expect(parseTaskId('interval:M3:up:E:mel')).toMatchObject({ interval: 'M3', playMode: 'melodic' })

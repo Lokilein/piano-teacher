@@ -2,43 +2,75 @@ import { type Key, scalePitchClasses } from './keys'
 import { type Accidental, type Pitch, type PitchClass, chroma, diatonicIndex, midiOf, mod, pitchFromDiatonicIndex, transposeOctaves } from './pitch'
 
 /**
- * A chord is root + interval structure + inversion. All chords here are stacked
- * thirds, so the n-th chord tone is always n thirds (2n letters) above the root:
- * that spells B diminished as B–D–F, not B–D–E♯.
+ * A chord is root + interval structure + inversion. Each chord tone is given as
+ * letter steps and semitones above the root, so it is always spelled right:
+ * B diminished = B–D–F (not B–D–E♯), Csus4 = C–F–G.
  */
-export const CHORD_QUALITIES = ['major', 'minor', 'diminished', 'maj7', 'dom7', 'min7', 'halfdim7'] as const
+export const CHORD_QUALITIES = ['major', 'minor', 'diminished', 'maj7', 'dom7', 'min7', 'halfdim7', 'sus2', 'sus4'] as const
 export type ChordQuality = (typeof CHORD_QUALITIES)[number]
 
-/** Semitones of the chord tones above the root. */
-const STRUCTURES: Record<ChordQuality, number[]> = {
-  major: [4, 7],
-  minor: [3, 7],
-  diminished: [3, 6],
-  maj7: [4, 7, 11],
-  dom7: [4, 7, 10],
-  min7: [3, 7, 10],
-  halfdim7: [3, 6, 10],
+interface ChordTone {
+  /** Letter steps above the root: 2 = third, 4 = fifth … */
+  steps: number
+  semitones: number
+}
+const third = (semitones: number): ChordTone => ({ steps: 2, semitones })
+const fifth = (semitones: number): ChordTone => ({ steps: 4, semitones })
+const seventh = (semitones: number): ChordTone => ({ steps: 6, semitones })
+
+const STRUCTURES: Record<ChordQuality, ChordTone[]> = {
+  major: [third(4), fifth(7)],
+  minor: [third(3), fifth(7)],
+  diminished: [third(3), fifth(6)],
+  maj7: [third(4), fifth(7), seventh(11)],
+  dom7: [third(4), fifth(7), seventh(10)],
+  min7: [third(3), fifth(7), seventh(10)],
+  halfdim7: [third(3), fifth(6), seventh(10)],
+  // "Suspended": the third is replaced by the second or fourth.
+  sus2: [{ steps: 1, semitones: 2 }, fifth(7)],
+  sus4: [{ steps: 3, semitones: 5 }, fifth(7)],
 }
 
-export type ChordSize = 'triad' | 'seventh'
-export const CHORD_SIZES: readonly ChordSize[] = ['triad', 'seventh']
+export type ChordSize = 'triad' | 'seventh' | 'sus'
+export const CHORD_SIZES: readonly ChordSize[] = ['triad', 'seventh', 'sus']
 
 export function chordSize(quality: ChordQuality): ChordSize {
+  if (quality === 'sus2' || quality === 'sus4') return 'sus'
   return STRUCTURES[quality].length === 2 ? 'triad' : 'seventh'
+}
+
+/** How a degree chord is asked for: "Stufe V in C-Dur, Septakkord" or "…, sus4". */
+export type DegreeChordKind = 'triad' | 'seventh' | 'sus2' | 'sus4'
+export const DEGREE_CHORD_KINDS: readonly DegreeChordKind[] = ['triad', 'seventh', 'sus2', 'sus4']
+
+export function degreeChordKinds(size: ChordSize): DegreeChordKind[] {
+  return size === 'sus' ? ['sus2', 'sus4'] : [size]
+}
+
+const KIND_QUALITIES: Record<DegreeChordKind, ChordQuality[]> = {
+  triad: ['major', 'minor', 'diminished'],
+  seventh: ['maj7', 'dom7', 'min7', 'halfdim7'],
+  sus2: ['sus2'],
+  sus4: ['sus4'],
 }
 
 /** A seventh chord has a 3rd inversion (seventh in the bass), a triad does not. */
 export const INVERSIONS = [0, 1, 2, 3] as const
 export type Inversion = (typeof INVERSIONS)[number]
 
+/**
+ * Sus chords only in root position: inverted they turn into other sus chords
+ * (Csus2 in 1st inversion D–G–C is Gsus4 in 2nd inversion) and could not be told apart.
+ */
 export function inversionsOf(quality: ChordQuality): Inversion[] {
+  if (chordSize(quality) === 'sus') return [0]
   return INVERSIONS.filter((i) => i <= STRUCTURES[quality].length)
 }
 
 /** Chord tones in root position, starting at the given root. */
 export function chordTones(root: Pitch, quality: ChordQuality): Pitch[] {
-  const tones = STRUCTURES[quality].map((semitones, i) => {
-    const natural = pitchFromDiatonicIndex(diatonicIndex(root) + 2 * (i + 1))
+  const tones = STRUCTURES[quality].map(({ steps, semitones }) => {
+    const natural = pitchFromDiatonicIndex(diatonicIndex(root) + steps)
     const accidental = midiOf(root) + semitones - midiOf(natural)
     if (accidental < -2 || accidental > 2) throw new Error(`Chord tone not writable: ${quality} on ${root.letter}`)
     return { ...natural, accidental: accidental as Accidental }
@@ -79,14 +111,16 @@ export interface DiatonicChord {
 
 /**
  * The chord on a scale degree, built only from notes of the scale
- * (C major: I = C–E–G, II = D–F–A, VII = H–D–F diminished).
+ * (C major: I = C–E–G, II = D–F–A, VII = H–D–F diminished). Null if no chord of
+ * that kind fits the scale, e.g. sus4 on IV in C major would need B♭.
  */
-export function diatonicChord(key: Key, degree: Degree, size: ChordSize): DiatonicChord {
+export function diatonicChord(key: Key, degree: Degree, kind: DegreeChordKind): DiatonicChord | null {
   const scale = scalePitchClasses(key)
   const root = scale[degree - 1]
-  const count = size === 'triad' ? 2 : 3
-  const semitones = Array.from({ length: count }, (_, i) => mod(chroma(scale[(degree - 1 + 2 * (i + 1)) % 7]) - chroma(root), 12))
-  const quality = CHORD_QUALITIES.find((q) => STRUCTURES[q].join() === semitones.join())
-  if (!quality) throw new Error(`No chord quality for ${semitones.join()}`)
-  return { degree, root, quality }
+  const fits = (quality: ChordQuality) =>
+    STRUCTURES[quality].every(
+      ({ steps, semitones }) => mod(chroma(scale[(degree - 1 + steps) % 7]) - chroma(root), 12) === semitones,
+    )
+  const quality = KIND_QUALITIES[kind].find(fits)
+  return quality ? { degree, root, quality } : null
 }

@@ -193,10 +193,31 @@ describe('chords on scale degrees, seventh chords and degree prompts', () => {
 
     const [task] = only
     const prompt = chordsExercise.present(task, Math.random)
-    expect(prompt).toMatchObject({ kind: 'chordDegree', degree: 2, size: 'triad', inversion: 0 })
+    expect(prompt).toMatchObject({ kind: 'chordDegree', degree: 2, chordKind: 'triad', inversion: 0 })
     expect(playChord(chordsExercise.createEvaluator(task, prompt), [50, 53, 57])).toBe('success') // D F A
     const solution = chordsExercise.solution(task, prompt)
     expect(solutionKeys(solution)).toEqual([62, 65, 69])
     expect(solution.label).toMatchObject({ kind: 'chord', quality: 'minor', functions: [{ degree: 2 }] })
+  })
+})
+
+describe('sus chords', () => {
+  it('adds sus2 and sus4 in root position only, also by degree', () => {
+    const tasks = chordsExercise.generate(
+      filters({ keys: { kind: 'single', keyId: 'C:major' }, prompt: 'name', chordSizes: ['sus'], degrees: [1, 4], degreePrompts: 'also' }),
+    )
+    // IV in C major only has sus2 (F–G–C); sus4 would need B♭.
+    expect(tasks.map((t) => t.id).sort()).toEqual([
+      'chord:C:major:deg1:sus2:inv0',
+      'chord:C:major:deg1:sus4:inv0',
+      'chord:C:major:deg4:sus2:inv0',
+      'chord:C:sus2:inv0',
+      'chord:C:sus4:inv0',
+      'chord:F:sus2:inv0',
+    ])
+    const csus4 = tasks.find((t) => t.id === 'chord:C:sus4:inv0')!
+    const prompt = chordsExercise.present(csus4, Math.random)
+    expect(playChord(chordsExercise.createEvaluator(csus4, prompt), [48, 53, 55])).toBe('success') // C F G
+    expect(playChord(chordsExercise.createEvaluator(csus4, prompt), [48, 52, 55])).toBe('error') // C E G
   })
 })

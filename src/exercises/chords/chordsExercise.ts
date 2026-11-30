@@ -1,6 +1,6 @@
 import {
   type ChordQuality,
-  type ChordSize,
+  type DegreeChordKind,
   type Clef,
   type Degree,
   type Inversion,
@@ -8,6 +8,7 @@ import {
   type PitchClass,
   chordVoicing,
   chroma,
+  degreeChordKinds,
   diatonicChord,
   inversionsOf,
   isInRange,
@@ -45,7 +46,7 @@ export type ChordTask = Task & {
 } & (
     | { kind: 'name' }
     | { kind: 'staff'; voicing: Pitch[]; clef: Clef }
-    | { kind: 'degree'; keyId: string; degree: Degree; size: ChordSize }
+    | { kind: 'degree'; keyId: string; degree: Degree; chordKind: DegreeChordKind }
   )
 
 const LOWEST_ROOT_OCTAVE = 0
@@ -67,14 +68,16 @@ export const chordsExercise: Exercise<ChordTask> = {
 
     for (const key of selectedKeys(filters.keys, filters.modes)) {
       const fn = (degree: Degree) => ({ keyId: keyId(key), degree })
-      for (const size of filters.chordSizes) {
+      for (const chordKind of filters.chordSizes.flatMap(degreeChordKinds)) {
         for (const degree of filters.degrees) {
-          const { root, quality } = diatonicChord(key, degree, size)
+          const chord = diatonicChord(key, degree, chordKind)
+          if (!chord) continue
+          const { root, quality } = chord
           for (const inversion of filters.inversions.filter((i) => inversionsOf(quality).includes(i))) {
             const base = { category: 'chords' as const, root, quality, inversion, functions: [] }
             if (filters.degreePrompts !== 'off') {
-              const id = `chord:${keyId(key)}:deg${degree}:${size}:inv${inversion}`
-              add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, size }, fn(degree))
+              const id = `chord:${keyId(key)}:deg${degree}:${chordKind}:inv${inversion}`
+              add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, chordKind }, fn(degree))
             }
             if (!byName) continue
             const baseId = `chord:${pitchClassId(root)}:${quality}:inv${inversion}`
@@ -97,7 +100,7 @@ export const chordsExercise: Exercise<ChordTask> = {
       case 'staff':
         return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.functions, random).keyId), chords: [task.voicing] }
       case 'degree':
-        return { kind: 'chordDegree', key: parseKeyId(task.keyId), degree: task.degree, size: task.size, inversion: task.inversion }
+        return { kind: 'chordDegree', key: parseKeyId(task.keyId), degree: task.degree, chordKind: task.chordKind, inversion: task.inversion }
       case 'name':
         return { kind: 'chordName', root: task.root, quality: task.quality, inversion: task.inversion }
     }

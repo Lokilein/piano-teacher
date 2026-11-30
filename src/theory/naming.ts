@@ -1,4 +1,4 @@
-import { type ChordQuality, type Degree, type Inversion, romanNumeral } from './chords'
+import { type ChordQuality, type Degree, type DegreeChordKind, type Inversion, romanNumeral } from './chords'
 import type { IntervalName } from './intervals'
 import type { Key } from './keys'
 import type { Pitch, PitchClass } from './pitch'
@@ -88,6 +88,9 @@ export function chordSymbol(root: PitchClass, quality: ChordQuality, system: Nam
       return `${name}m7`
     case 'halfdim7':
       return `${name}m7♭5`
+    case 'sus2':
+    case 'sus4':
+      return `${name}${quality}`
   }
 }
 
@@ -99,6 +102,20 @@ const QUALITY_NAMES: Record<ChordQuality, string> = {
   dom7: 'Dominantseptakkord',
   min7: 'Moll-Septakkord',
   halfdim7: 'halbverminderter Septakkord',
+  sus2: 'sus2-Akkord: Sekunde statt Terz',
+  sus4: 'sus4-Akkord: Quarte statt Terz',
+}
+
+const DEGREE_KIND_NAMES: Record<DegreeChordKind, string> = {
+  triad: 'Dreiklang',
+  seventh: 'Septakkord',
+  sus2: 'sus2-Akkord',
+  sus4: 'sus4-Akkord',
+}
+
+/** How a degree chord is asked for: "Dreiklang", "Septakkord", "sus4-Akkord". */
+export function degreeChordKindName(kind: DegreeChordKind): string {
+  return DEGREE_KIND_NAMES[kind]
 }
 
 /** "Dominantseptakkord" – what kind of chord it is. */
