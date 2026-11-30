@@ -4,6 +4,7 @@ import type { Result } from '@/session'
 import { clefFor } from '@/theory'
 import { useSettingsStore } from '../stores/settings'
 import { solutionNotes, solutionTitle } from '../solutionText'
+import { formatSeconds } from '../format'
 import StaffDisplay from './StaffDisplay.vue'
 
 const props = defineProps<{ result: Result }>()
@@ -20,7 +21,7 @@ const unbreakable = (text: string) => text.replaceAll('-', '\u2011')
 const heading = computed(() => {
   switch (props.result.outcome) {
     case 'correct':
-      return `Richtig! ${((props.result.timeMs ?? 0) / 1000).toFixed(2).replace('.', ',')} s`
+      return `Richtig! ${formatSeconds(props.result.timeMs)}`
     case 'gaveUp':
       return 'Lösung'
     case 'skipped':

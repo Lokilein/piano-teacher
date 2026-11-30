@@ -11,10 +11,14 @@ const props = withDefaults(
     /** Keys currently held down. */
     pressed?: ReadonlySet<number>
     marks?: Partial<Record<number, KeyMark>>
+    /** Free colours per key, e.g. for the reaction-time heatmap. */
+    fills?: Partial<Record<number, string>>
+    /** Hover text per key. */
+    titles?: Partial<Record<number, string>>
     /** Fallback input when no piano is connected. */
     interactive?: boolean
   }>(),
-  { low: LOWEST_PIANO_KEY, high: HIGHEST_PIANO_KEY, pressed: () => new Set(), marks: () => ({}), interactive: false },
+  { low: LOWEST_PIANO_KEY, high: HIGHEST_PIANO_KEY, pressed: () => new Set(), marks: () => ({}), fills: () => ({}), titles: () => ({}), interactive: false },
 )
 
 const emit = defineEmits<{ press: [midi: number]; release: [midi: number] }>()
@@ -85,8 +89,11 @@ function onUp(event: PointerEvent) {
       :height="WHITE_HEIGHT"
       rx="3"
       :class="keyClass(key)"
+      :style="fills[key.midi] ? { fill: fills[key.midi] } : undefined"
       @pointerdown="onDown($event, key.midi)"
-    />
+    >
+      <title v-if="titles[key.midi]">{{ titles[key.midi] }}</title>
+    </rect>
     <rect
       v-for="key in layout.blacks"
       :key="key.midi"
@@ -96,8 +103,11 @@ function onUp(event: PointerEvent) {
       :height="BLACK_HEIGHT"
       rx="2"
       :class="keyClass(key)"
+      :style="fills[key.midi] ? { fill: fills[key.midi] } : undefined"
       @pointerdown="onDown($event, key.midi)"
-    />
+    >
+      <title v-if="titles[key.midi]">{{ titles[key.midi] }}</title>
+    </rect>
     <!-- Marks middle C for orientation. -->
     <circle
       v-if="60 >= low && 60 <= high"

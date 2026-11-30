@@ -7,6 +7,7 @@ import MixPanel from '../components/MixPanel.vue'
 import PianoKeyboard, { type KeyMark } from '../components/PianoKeyboard.vue'
 import PromptView from '../components/PromptView.vue'
 import ResultPanel from '../components/ResultPanel.vue'
+import { formatSeconds } from '../format'
 import { CATEGORY_LABELS, type PracticeMode } from '../categories'
 import { useMidiStore } from '../stores/midi'
 import { type MixSettings, usePracticeStore } from '../stores/practice'
@@ -83,9 +84,6 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
-function formatSeconds(ms: number | null): string {
-  return ms === null ? '–' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`
-}
 </script>
 
 <template>

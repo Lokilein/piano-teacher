@@ -7,6 +7,7 @@ export const router = createRouter({
   routes: [
     { path: '/', component: HomeView },
     { path: '/practice/:category', component: () => import('./views/PracticeView.vue') },
+    { path: '/stats', component: () => import('./views/StatsView.vue') },
     { path: '/reference', component: () => import('./views/ReferenceView.vue') },
     { path: '/settings', component: () => import('./views/SettingsView.vue') },
   ],

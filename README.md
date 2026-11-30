@@ -3,6 +3,8 @@
 A private practice app that runs in the browser. It quizzes notes, scales, chords and intervals on a digital piano connected via USB MIDI (Web MIDI API).
 The user interface is in German.
 
+Every attempt is timed and stored on the device only (IndexedDB). The statistics page ("Auswertung") shows per category the median of the latest practice day against overall, the median per practice day, the change per task, the slowest and fastest tasks, error rates, problem cases and a keyboard heatmap of reaction times.
+
 ## Requirements
 
 - Node.js 20 or newer (tested with Node 24) and npm

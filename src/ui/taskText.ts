@@ -1,0 +1,31 @@
+import { parseTaskId } from '@/exercises'
+import { type NamingSystem, intervalName, inversionName, keyName, pitchClassName, pitchName } from '@/theory'
+
+const CLEF_SHORT = { treble: 'Violin', bass: 'Bass' } as const
+
+/** A short German name for a stored task, e.g. "D-Dur, 1. Umkehrung · Fis4 Bass". */
+export function taskTitle(taskId: string, naming: NamingSystem): string {
+  const task = parseTaskId(taskId)
+  if (!task) return taskId
+  switch (task.category) {
+    case 'notes':
+      return task.pitch ? `${pitchName(task.pitch, naming)} · ${CLEF_SHORT[task.clef!]}` : `${pitchClassName(task.pitchClass, naming)} (Name)`
+    case 'scales':
+      return keyName(task.key, naming)
+    case 'chords': {
+      const name = `${keyName({ tonic: task.root, mode: task.quality }, naming)}, ${inversionName(task.inversion)}`
+      return task.lowest ? `${name} · ab ${pitchName(task.lowest, naming)} ${CLEF_SHORT[task.clef!]}` : name
+    }
+    case 'intervals': {
+      const start = task.startPitch ? pitchName(task.startPitch, naming) : pitchClassName(task.start, naming)
+      const direction = task.direction === 'up' ? 'aufwärts' : 'abwärts'
+      const clef = task.clef ? ` ${CLEF_SHORT[task.clef]}` : ''
+      const mode = task.playMode === 'harmonic' ? ', harmonisch' : ''
+      return `${capitalize(intervalName(task.interval))} ${direction} von ${start}${clef}${mode}`
+    }
+  }
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

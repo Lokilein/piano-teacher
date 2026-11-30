@@ -1,27 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { installFakePiano, playNote } from './fakeMidi'
-import { openRow } from './helpers'
+import { openRow, startMiddleCOnly } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await installFakePiano(page)
 })
-
-/** Restricts the "Tasten" exercise to the single task middle C. */
-async function startMiddleCOnly(page: import('@playwright/test').Page) {
-  await page.goto('/#/practice/notes')
-  await openRow(page, 'Abfrageart')
-  await page.getByRole('radio', { name: 'Als Note' }).click()
-  await openRow(page, 'Schlüssel')
-  await page.getByRole('radio', { name: 'Violinschlüssel' }).click()
-  await openRow(page, 'Tonumfang')
-  await page.getByRole('radio', { name: 'Tastenbereich' }).click()
-  const [low, high] = await page.locator('.range select').all()
-  await low.selectOption({ label: 'C4' })
-  await high.selectOption({ label: 'C4' })
-  await expect(page.getByText('1 Aufgabe', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page.locator('.staff svg')).toBeVisible()
-}
 
 test('shows the connected piano', async ({ page }) => {
   await page.goto('/')
