@@ -48,10 +48,31 @@ test('accepts input from the on-screen keyboard', async ({ page }) => {
 test('"Weiß ich nicht" shows the solution until "Weiter"', async ({ page }) => {
   await startMiddleCOnly(page)
   await page.getByRole('button', { name: 'Weiß ich nicht' }).click()
-  await expect(page.getByText('Lösung: C')).toBeVisible()
+  await expect(page.locator('.result .heading')).toHaveText('Lösung')
+  await expect(page.locator('.result .title')).toHaveText('C4')
   await expect(page.locator('.keyboard rect.solution')).toHaveCount(1)
   await page.getByRole('button', { name: 'Weiter' }).click()
-  await expect(page.getByText('Lösung')).toBeHidden()
+  await expect(page.locator('.result')).toBeHidden()
+})
+
+test('after a correct note the result page waits; any piano key continues', async ({ page }) => {
+  await startMiddleCOnly(page)
+  await playNote(page, 60)
+  await expect(page.locator('.result .heading')).toContainText('Richtig!')
+  await expect(page.locator('.result .title')).toHaveText('C4')
+  await expect(page.locator('.keyboard rect.correct')).toHaveCount(1)
+  await page.waitForTimeout(600) // keys right after the result are ignored on purpose
+  await playNote(page, 30)
+  await expect(page.locator('.result')).toBeHidden()
+  await expect(page.locator('.stat', { hasText: 'Fehler' })).toContainText('0')
+})
+
+test('Enter continues on the result page', async ({ page }) => {
+  await startMiddleCOnly(page)
+  await playNote(page, 60)
+  await expect(page.locator('.result')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.result')).toBeHidden()
 })
 
 test('pause stops input until resumed', async ({ page }) => {

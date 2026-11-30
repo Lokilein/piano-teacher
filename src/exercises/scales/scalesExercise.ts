@@ -17,7 +17,7 @@ import {
   selectedKeys,
 } from '../filters'
 import { anyOctaveOf, sequenceEvaluator } from '../evaluators'
-import { type Exercise, type Prompt, type Task, pickRandom } from '../types'
+import { type Exercise, type Prompt, type Solution, type Task, pickRandom } from '../types'
 
 /**
  * One octave upwards, starting in any octave. The scale can be asked by name or
@@ -57,9 +57,13 @@ export const scalesExercise: Exercise<ScaleTask> = {
     return sequenceEvaluator(scaleOffsets(task.key), anyOctaveOf(chroma(task.key.tonic)))
   },
 
-  solution(task) {
-    const pitches = scaleInOctave(task.key, 4)
-    return { midi: pitches.map(midiOf), pitches }
+  solution(task, prompt): Solution {
+    return {
+      label: { kind: 'scale', key: task.key },
+      chords: scaleInOctave(task.key, 4).map((p) => [p]),
+      clef: prompt.kind === 'keySignature' ? prompt.clef : undefined,
+      key: task.key,
+    }
   },
 }
 

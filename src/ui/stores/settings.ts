@@ -15,6 +15,8 @@ export interface AppSettings {
   /** Last n attempts per task for problem cases; null = all. */
   problemWindow: number | null
   errorWindow: number
+  /** Result page after every task; off = short green flash and straight on. */
+  showResult: boolean
   /** Category trends use only random-mode attempts by default (problem mode skews them). */
   trendsRandomOnly: boolean
 }
@@ -23,6 +25,7 @@ const DEFAULTS: AppSettings = {
   naming: 'german',
   showNoteNames: false,
   showKeyboard: true,
+  showResult: true,
   midiInputId: null,
   problemWindow: DEFAULT_PROBLEM_POLICY.window,
   errorWindow: DEFAULT_PROBLEM_POLICY.errorWindow,

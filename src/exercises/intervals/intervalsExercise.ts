@@ -118,10 +118,16 @@ export const intervalsExercise: Exercise<IntervalTask> = {
     return chordEvaluator([0, semitones], lowest)
   },
 
-  solution(task): Solution {
+  solution(task, prompt): Solution {
     const start = task.kind === 'staff' ? task.start : { ...task.start, octave: 4 }
     const target = task.kind === 'staff' ? task.target : transpose(start, task.interval, task.direction)!
-    return { midi: [midiOf(start), midiOf(target)], pitches: [start, target] }
+    const [low, high] = ordered(start, target)
+    return {
+      label: { kind: 'interval', interval: task.interval, direction: task.direction },
+      chords: task.playMode === 'melodic' ? [[start], [target]] : [[low, high]],
+      clef: task.kind === 'staff' ? task.clef : undefined,
+      key: prompt.kind === 'staff' ? prompt.key : parseKeyId(task.keyIds[0]),
+    }
   },
 }
 

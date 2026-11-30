@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pitchId } from '@/theory'
-import { type ExerciseFilters, type NoteInput, BASE_FILTERS } from '../index'
+import { type ExerciseFilters, type NoteInput, BASE_FILTERS, solutionKeys } from '../index'
 import { type NoteTask, notesExercise } from './notesExercise'
 
 // Explicit base so the tests do not change when the user-facing defaults change.
@@ -85,7 +85,11 @@ describe('notes exercise – evaluation', () => {
   })
 
   it('shows the solution keys', () => {
-    expect(notesExercise.solution(staffTask, notesExercise.present(staffTask, Math.random)).midi).toEqual([60])
-    expect(notesExercise.solution(nameTask, notesExercise.present(nameTask, Math.random)).midi).toEqual([60])
+    const staffSolution = notesExercise.solution(staffTask, notesExercise.present(staffTask, Math.random))
+    expect(solutionKeys(staffSolution)).toEqual([60])
+    expect(staffSolution).toMatchObject({ clef: 'treble', label: { kind: 'note', anyOctave: false } })
+    const nameSolution = notesExercise.solution(nameTask, notesExercise.present(nameTask, Math.random))
+    expect(solutionKeys(nameSolution)).toEqual([60])
+    expect(nameSolution.label).toMatchObject({ kind: 'note', anyOctave: true })
   })
 })

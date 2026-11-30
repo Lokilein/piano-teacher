@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput } from '@/exercises'
+import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput, solutionKeys } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { midiOf } from '@/theory'
-import { PracticeSession, SUCCESS_FEEDBACK_MS } from './practiceSession'
+import { PracticeSession, RESULT_INPUT_DELAY_MS, SUCCESS_FEEDBACK_MS } from './practiceSession'
 
-function setup() {
+function setup(showResult = false) {
   let now = 1000
   const scheduled: { run: () => void; at: number }[] = []
   const recorded: AttemptRecord[] = []
@@ -25,6 +25,7 @@ function setup() {
     now: () => now,
     schedule: (run, ms) => void scheduled.push({ run, at: now + ms }),
     random: Math.random,
+    showResult,
   })
   const target = () => {
     const task = session.snapshot.task as ReturnType<typeof notesExercise.generate>[number]
@@ -35,6 +36,7 @@ function setup() {
   return {
     session,
     recorded,
+    pressAt: (midi: number, time: number) => session.handleInput(press(midi, time)),
     target,
     press: (midi: number) => session.handleInput(press(midi)),
     advance: (ms: number) => {
@@ -85,8 +87,9 @@ describe('PracticeSession', () => {
     const { session, recorded, target } = setup()
     const expected = target()
     session.giveUp()
-    expect(session.snapshot.phase).toBe('solution')
-    expect(session.snapshot.solution!.midi).toEqual([expected])
+    expect(session.snapshot.phase).toBe('result')
+    expect(session.snapshot.result).toMatchObject({ outcome: 'gaveUp', timeMs: null })
+    expect(solutionKeys(session.snapshot.result!.solution)).toEqual([expected])
     expect(recorded[0]).toMatchObject({ gaveUp: true, timeMs: null })
     session.continue()
     expect(session.snapshot.phase).toBe('running')
@@ -95,8 +98,75 @@ describe('PracticeSession', () => {
   it('records nothing for "Ungültig"', () => {
     const { session, recorded } = setup()
     session.skipInvalid()
-    expect(session.snapshot.phase).toBe('solution')
+    expect(session.snapshot.phase).toBe('result')
+    expect(session.snapshot.result!.outcome).toBe('skipped')
     expect(recorded).toHaveLength(0)
+  })
+})
+
+describe('PracticeSession with result page', () => {
+  it('shows the result after a correct answer and continues with any key after a short delay', () => {
+    const { session, recorded, target, pressAt, advance } = setup(true)
+    const first = session.snapshot.task.id
+    advance(1200)
+    session.handleInput({ type: 'on', midi: target(), time: 2200, held: new Set([target()]) })
+    expect(session.snapshot.phase).toBe('result')
+    expect(session.snapshot.result).toMatchObject({ outcome: 'correct', timeMs: 1200, playedKeys: [target()] })
+    expect(recorded).toHaveLength(1)
+
+    pressAt(30, 2200 + RESULT_INPUT_DELAY_MS - 100) // too early: ignored
+    expect(session.snapshot.phase).toBe('result')
+    pressAt(30, 2200 + RESULT_INPUT_DELAY_MS)
+    expect(session.snapshot.phase).toBe('running')
+    expect(session.snapshot.task.id).not.toBe(first)
+    expect(recorded).toHaveLength(1)
+  })
+
+  it('continues with the button as well', () => {
+    const { session } = setup(true)
+    session.giveUp()
+    session.continue()
+    expect(session.snapshot.phase).toBe('running')
+  })
+
+  it('does not let the key that continued count for the next task', async () => {
+    const { chordsExercise } = await import('@/exercises')
+    let now = 0
+    const tasks = chordsExercise.generate({ ...BASE_FILTERS, keys: { kind: 'single', keyId: 'C:major' }, prompt: 'name', inversions: [0] })
+    const session = new PracticeSession({
+      tasks,
+      exerciseFor: (task) => exerciseFor(task.category),
+      selection: 'random',
+      history: [],
+      record: () => {},
+      now: () => now,
+      schedule: () => {},
+      random: Math.random,
+    })
+    const held = new Set<number>()
+    const on = (midi: number, time: number) => {
+      held.add(midi)
+      session.handleInput({ type: 'on', midi, time, held: new Set(held) })
+    }
+    session.giveUp()
+    now = 1000
+    on(30, 2000) // continue key, kept held
+    expect(session.snapshot.phase).toBe('running')
+    on(60, 2100)
+    on(64, 2200)
+    on(67, 2300)
+    expect(session.snapshot.phase).toBe('result')
+    expect(session.snapshot.errors).toBe(0)
+  })
+})
+
+describe('inOctaveOf', () => {
+  it('shows a name task in the octave that was played', async () => {
+    const { inOctaveOf } = await import('./practiceSession')
+    const { parsePitch, pitchId, C_MAJOR } = await import('@/theory')
+    const solution = { label: { kind: 'scale' as const, key: C_MAJOR }, chords: [[parsePitch('C4')], [parsePitch('E4')]], key: C_MAJOR }
+    expect(inOctaveOf(solution, [36, 40]).chords.flat().map(pitchId)).toEqual(['C2', 'E2'])
+    expect(inOctaveOf(solution, [36, 41]).chords.flat().map(pitchId)).toEqual(['C4', 'E4'])
   })
 })
 

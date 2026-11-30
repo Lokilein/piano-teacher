@@ -7,6 +7,7 @@ import {
   chordsExercise,
   intervalsExercise,
   scalesExercise,
+  solutionKeys,
 } from './index'
 import type { Evaluator, Verdict } from './types'
 
@@ -51,8 +52,9 @@ describe('scales', () => {
   it('shows the spelled scale as solution', () => {
     const [task] = scalesExercise.generate(filters({ keys: { kind: 'single', keyId: 'F#:minor' } }))
     const solution = scalesExercise.solution(task, scalesExercise.present(task, Math.random))
-    expect(solution.pitches.map(pitchClassId)).toEqual(['F#', 'G#', 'A', 'B', 'C#', 'D', 'E', 'F#'])
-    expect(solution.midi).toEqual([66, 68, 69, 71, 73, 74, 76, 78])
+    expect(solution.chords.flat().map(pitchClassId)).toEqual(['F#', 'G#', 'A', 'B', 'C#', 'D', 'E', 'F#'])
+    expect(solutionKeys(solution)).toEqual([66, 68, 69, 71, 73, 74, 76, 78])
+    expect(solution.label).toEqual({ kind: 'scale', key: task.key })
   })
 })
 
@@ -75,7 +77,10 @@ describe('chords', () => {
     const prompt = chordsExercise.present(task, Math.random)
     expect(playChord(chordsExercise.createEvaluator(task, prompt), [40, 43, 48])).toBe('success')
     expect(playChord(chordsExercise.createEvaluator(task, prompt), [48, 52, 55])).toBe('error')
-    expect(chordsExercise.solution(task, prompt).midi).toEqual([64, 67, 72])
+    const solution = chordsExercise.solution(task, prompt)
+    expect(solutionKeys(solution)).toEqual([64, 67, 72])
+    expect(solution.label).toMatchObject({ kind: 'chord', quality: 'major', inversion: 1 })
+    expect(solution.chords).toHaveLength(1)
   })
 
   it('requires the exact keys on the staff', () => {
@@ -119,6 +124,15 @@ describe('intervals', () => {
     expect(all).toHaveLength(7)
     // Major thirds within C major: C–E, F–A, G–B.
     expect(diatonic.map((t) => t.id).sort()).toEqual(['interval:M3:up:C:mel', 'interval:M3:up:F:mel', 'interval:M3:up:G:mel'])
+  })
+
+  it('solves an interval with its name and both notes', () => {
+    const [task] = intervalsExercise
+      .generate(filters({ keys: { kind: 'single', keyId: 'E:major' }, intervals: ['M3'], prompt: 'name' }))
+      .filter((t) => t.id === 'interval:M3:up:E:mel')
+    const solution = intervalsExercise.solution(task, intervalsExercise.present(task, Math.random))
+    expect(solution.label).toEqual({ kind: 'interval', interval: 'M3', direction: 'up' })
+    expect(solution.chords.map((c) => c.map(pitchId))).toEqual([['E4'], ['G#4']])
   })
 
   it('shows melodic intervals as two notes in sequence and harmonic ones stacked', () => {

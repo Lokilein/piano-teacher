@@ -84,6 +84,7 @@ export const usePracticeStore = defineStore('practice', () => {
       schedule: (callback, ms) => void setTimeout(callback, ms),
       random: Math.random,
       policy: useSettingsStore().problemPolicy(),
+      showResult: useSettingsStore().settings.showResult,
     })
     const current = session
     cleanup = [

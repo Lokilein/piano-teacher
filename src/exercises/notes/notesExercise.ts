@@ -1,5 +1,6 @@
 import {
   type Clef,
+  C_MAJOR,
   type Pitch,
   type PitchClass,
   chroma,
@@ -9,6 +10,7 @@ import {
   mod,
   parseKeyId,
   pitchClassId,
+  pitchForMidi,
   pitchId,
   scalePitchClasses,
   scalePitchesOnPiano,
@@ -79,10 +81,14 @@ export const notesExercise: Exercise<NoteTask> = {
     }
   },
 
-  solution(task): Solution {
-    if (task.kind === 'staff') return { midi: [midiOf(task.pitch)], pitches: [task.pitch] }
+  solution(task, prompt): Solution {
+    if (task.kind === 'staff') {
+      const key = prompt.kind === 'staff' ? prompt.key : C_MAJOR
+      return { label: { kind: 'note', pitch: task.pitch, anyOctave: false }, chords: [[task.pitch]], clef: task.clef, key }
+    }
     // Any octave is accepted; show the one around middle C.
-    return { midi: [60 + chroma(task.pitchClass)], pitches: [task.pitchClass] }
+    const pitch = pitchForMidi(60 + chroma(task.pitchClass), task.pitchClass)
+    return { label: { kind: 'note', pitch, anyOctave: true }, chords: [[pitch]], key: C_MAJOR }
   },
 }
 

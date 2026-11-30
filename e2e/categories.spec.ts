@@ -29,6 +29,8 @@ test('scale: a wrong note restarts the run, the full scale succeeds', async ({ p
 
   for (const midi of [48, 50, 52, 53, 55, 57, 59, 60]) await playNote(page, midi)
   await expect(completed(page)).toContainText('1')
+  await expect(page.locator('.result .title')).toHaveText(/^C.Dur.Tonleiter$/)
+  await expect(page.locator('.keyboard rect.correct')).toHaveCount(8)
 })
 
 test('scale by key signature shows the signature and "Dur"', async ({ page }) => {
@@ -52,8 +54,10 @@ test('chord by name: the right inversion in any octave', async ({ page }) => {
 
   await playChord(page, [48, 52, 55]) // root position: wrong
   await expect(page.locator('.stat', { hasText: 'Fehler' })).toContainText('1')
-  await playChord(page, [76, 79, 84]) // E G C, two octaves up
+  await playChord(page, [76, 79, 84]) // E G C, an octave up
   await expect(completed(page)).toContainText('1')
+  await expect(page.locator('.result .title')).toHaveText(/^1\. Umkehrung C.Dur.Akkord$/)
+  await expect(page.locator('.result .notes')).toHaveText('E–G–C')
 })
 
 test('chord on the staff renders a stacked chord', async ({ page }) => {

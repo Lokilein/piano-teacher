@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import type { Category, ExerciseFilters } from '@/exercises'
-import { joinNames } from '@/theory'
+import { type Category, type ExerciseFilters, solutionKeys } from '@/exercises'
 import FilterPanel from '../components/FilterPanel.vue'
 import MixPanel from '../components/MixPanel.vue'
 import PianoKeyboard, { type KeyMark } from '../components/PianoKeyboard.vue'
 import PromptView from '../components/PromptView.vue'
+import ResultPanel from '../components/ResultPanel.vue'
 import { CATEGORY_LABELS, type PracticeMode } from '../categories'
 import { useMidiStore } from '../stores/midi'
 import { type MixSettings, usePracticeStore } from '../stores/practice'
@@ -62,16 +62,26 @@ const status = computed<StaffStatus>(() => {
 
 const keyMarks = computed(() => {
   const marks: Partial<Record<number, KeyMark>> = {}
+  const result = snapshot.value?.result
+  if (result) {
+    // After a correct answer the keys actually played are shown, otherwise the solution.
+    const keys = result.outcome === 'correct' ? result.playedKeys : solutionKeys(result.solution)
+    for (const key of keys) marks[key] = result.outcome === 'correct' ? 'correct' : 'solution'
+    return marks
+  }
   // Keys of the current run stay marked, so a chord can be clicked note by note.
   for (const key of snapshot.value?.progress?.keys ?? []) marks[key] = 'correct'
-  for (const key of snapshot.value?.solution?.midi ?? []) marks[key] = 'solution'
   return marks
 })
 
-const solutionNames = computed(() => {
-  const solution = snapshot.value?.solution
-  return solution ? joinNames(solution.pitches, settings.naming) : ''
-})
+/** Hands on the computer keyboard: Enter or space continue on the result page. */
+function onKeydown(event: KeyboardEvent) {
+  if (snapshot.value?.phase !== 'result' || (event.key !== 'Enter' && event.key !== ' ')) return
+  event.preventDefault()
+  practice.continueAfterSolution()
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 function formatSeconds(ms: number | null): string {
   return ms === null ? '–' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`
@@ -107,7 +117,7 @@ function formatSeconds(ms: number | null): string {
         <span class="stat">Letzte Zeit: <strong>{{ formatSeconds(snapshot.lastTimeMs) }}</strong></span>
         <span class="stat">Fehler: <strong>{{ snapshot.errors }}</strong></span>
         <span class="spacer" />
-        <template v-if="snapshot.phase !== 'solution'">
+        <template v-if="snapshot.phase !== 'result'">
           <button v-if="snapshot.phase === 'paused'" class="primary" @click="practice.resume()">Fortsetzen</button>
           <button v-else @click="practice.pause()">Pause</button>
           <button @click="practice.skipInvalid()" title="Unterbrechung – zählt nicht">Ungültig</button>
@@ -118,10 +128,11 @@ function formatSeconds(ms: number | null): string {
 
       <div class="stage">
         <div v-if="snapshot.phase === 'paused'" class="paused">Pause – die Uhr steht.</div>
+        <ResultPanel v-else-if="snapshot.result" :result="snapshot.result" @continue="practice.continueAfterSolution()" />
         <PromptView v-else :prompt="snapshot.prompt" :status="status" />
       </div>
 
-      <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase !== 'solution'" class="progress" aria-label="Fortschritt">
+      <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase === 'running'" class="progress" aria-label="Fortschritt">
         <span
           v-for="i in snapshot.progress.total"
           :key="i"
@@ -130,13 +141,9 @@ function formatSeconds(ms: number | null): string {
         />
       </div>
 
-      <div v-if="snapshot.phase === 'solution'" class="solution">
-        <span>Lösung: <strong>{{ solutionNames }}</strong></span>
-        <button class="primary large" @click="practice.continueAfterSolution()">Weiter</button>
-      </div>
 
       <PianoKeyboard
-        v-if="settings.showKeyboard || snapshot.phase === 'solution'"
+        v-if="settings.showKeyboard || snapshot.phase === 'result'"
         class="keys"
         :pressed="midi.held"
         :marks="keyMarks"
@@ -237,13 +244,6 @@ function formatSeconds(ms: number | null): string {
   justify-content: center;
   font-size: 2rem;
   color: var(--muted);
-}
-.solution {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  font-size: 1.5rem;
 }
 .keys {
   flex-shrink: 0;

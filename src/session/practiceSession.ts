@@ -1,12 +1,41 @@
-import type { Evaluator, Exercise, NoteInput, Progress, Prompt, Random, SelectionMode, Solution, Task } from '@/exercises'
+import {
+  type Evaluator,
+  type Exercise,
+  type NoteInput,
+  type Progress,
+  type Prompt,
+  type Random,
+  type SelectionMode,
+  type Solution,
+  type Task,
+  solutionKeys,
+} from '@/exercises'
+import { transposeOctaves } from '@/theory'
 import { type AttemptRecord, localDay } from '@/storage'
 import { pickNextTask } from './selection'
 import { type ProblemPolicy, type TaskStats, DEFAULT_PROBLEM_POLICY, analyzeCategory } from './statistics'
 
-/** How long the green "correct" feedback stays before the next task appears. */
+/** Without result page: how long the green "correct" feedback stays before the next task. */
 export const SUCCESS_FEEDBACK_MS = 400
 
-export type SessionPhase = 'running' | 'success' | 'paused' | 'solution'
+/**
+ * On the result page any piano key continues. Keys pressed right after the
+ * result appeared are ignored, so a late note of a rolled chord does not skip it.
+ */
+export const RESULT_INPUT_DELAY_MS = 500
+
+export type SessionPhase = 'running' | 'success' | 'paused' | 'result'
+
+export type Outcome = 'correct' | 'gaveUp' | 'skipped'
+
+export interface Result {
+  outcome: Outcome
+  solution: Solution
+  /** Only for "correct". */
+  timeMs: number | null
+  /** Keys that solved the task – shown instead of the textbook octave. */
+  playedKeys: number[]
+}
 
 export interface SessionSnapshot {
   phase: SessionPhase
@@ -16,8 +45,8 @@ export interface SessionSnapshot {
   errors: number
   /** True right after a wrong press until the next press. */
   showingError: boolean
-  /** Only set in phase "solution". */
-  solution: Solution | null
+  /** Only set in phase "result". */
+  result: Result | null
   /** For sequences, chords and intervals: correct notes of the current run. */
   progress: Progress | null
   lastTimeMs: number | null
@@ -35,6 +64,8 @@ export interface SessionDependencies {
   schedule: (callback: () => void, ms: number) => void
   random: Random
   policy?: ProblemPolicy
+  /** Show the result page after every task (default) instead of moving on right away. */
+  showResult?: boolean
 }
 
 /**
@@ -50,7 +81,11 @@ export class PracticeSession {
   private shownAt = 0
   private pausedAt = 0
   private pausedTotal = 0
+  private resultShownAt = 0
   private stats = new Map<string, TaskStats>()
+  /** Keys held while the task appeared (e.g. the key that continued); they must not count for it. */
+  private staleKeys = new Set<number>()
+  private lastHeld: ReadonlySet<number> = new Set()
 
   constructor(private readonly deps: SessionDependencies) {
     this.history = [...deps.history]
@@ -68,7 +103,12 @@ export class PracticeSession {
     return () => this.listeners.delete(listener)
   }
 
-  handleInput(input: NoteInput): void {
+  handleInput(raw: NoteInput): void {
+    const input = this.withoutStaleKeys(raw)
+    if (this.state.phase === 'result') {
+      if (input.type === 'on' && input.time - this.resultShownAt >= RESULT_INPUT_DELAY_MS) this.next()
+      return
+    }
     if (this.state.phase !== 'running') return
     const verdict = this.evaluator.handle(input)
     const progress = this.evaluator.progress?.() ?? null
@@ -76,7 +116,7 @@ export class PracticeSession {
       this.update({ errors: this.state.errors + 1, showingError: true, progress })
     } else if (verdict === 'success') {
       this.update({ progress })
-      this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal))
+      this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal), this.playedKeys(input, progress))
     } else if (input.type === 'on') {
       this.update({ showingError: false, progress })
     }
@@ -96,33 +136,57 @@ export class PracticeSession {
 
   /** "Ungültig": an interruption – nothing is recorded. */
   skipInvalid(): void {
-    this.showSolution()
+    if (!this.isOpen()) return
+    this.showResult('skipped', null, [])
   }
 
   /** "Weiß ich nicht": recorded as a failed attempt, so the task becomes a problem case. */
   giveUp(): void {
-    if (this.state.phase !== 'running' && this.state.phase !== 'paused') return
+    if (!this.isOpen()) return
     this.store({ timeMs: null, gaveUp: true })
-    this.showSolution()
+    this.showResult('gaveUp', null, [])
   }
 
-  /** Leaves the solution view. */
+  /** Leaves the result page (button or computer keyboard). */
   continue(): void {
-    if (this.state.phase === 'solution') this.next()
+    if (this.state.phase === 'result') this.next()
   }
 
-  private succeed(timeMs: number): void {
+  private isOpen(): boolean {
+    return this.state.phase === 'running' || this.state.phase === 'paused'
+  }
+
+  private succeed(timeMs: number, playedKeys: number[]): void {
     this.store({ timeMs, gaveUp: false })
-    this.update({ phase: 'success', showingError: false, lastTimeMs: timeMs, completed: this.state.completed + 1 })
+    this.state = { ...this.state, showingError: false, lastTimeMs: timeMs, completed: this.state.completed + 1 }
+    if (this.deps.showResult ?? true) {
+      this.showResult('correct', timeMs, playedKeys)
+      return
+    }
+    this.update({ phase: 'success' })
     this.deps.schedule(() => {
       if (this.state.phase === 'success') this.next()
     }, SUCCESS_FEEDBACK_MS)
   }
 
-  private showSolution(): void {
-    if (this.state.phase !== 'running' && this.state.phase !== 'paused') return
+  private showResult(outcome: Outcome, timeMs: number | null, playedKeys: number[]): void {
     const { task, prompt } = this.state
-    this.update({ phase: 'solution', showingError: false, solution: this.deps.exerciseFor(task).solution(task, prompt) })
+    const solution = inOctaveOf(this.deps.exerciseFor(task).solution(task, prompt), playedKeys)
+    this.resultShownAt = this.deps.now()
+    this.update({ phase: 'result', showingError: false, result: { outcome, solution, timeMs, playedKeys } })
+  }
+
+  /** The keys that solved the task: the completed run, or the keys held together. */
+  private playedKeys(input: NoteInput, progress: Progress | null): number[] {
+    if (progress && progress.done === progress.total) return progress.keys
+    return [...input.held].sort((a, b) => a - b)
+  }
+
+  private withoutStaleKeys(input: NoteInput): NoteInput {
+    this.lastHeld = input.held
+    if (input.type === 'off' || input.type === 'on') this.staleKeys.delete(input.midi)
+    if (this.staleKeys.size === 0) return input
+    return { ...input, held: new Set([...input.held].filter((key) => !this.staleKeys.has(key))) }
   }
 
   private next(): void {
@@ -135,6 +199,7 @@ export class PracticeSession {
     const exercise = this.deps.exerciseFor(task)
     const prompt = exercise.present(task, random)
     this.evaluator = exercise.createEvaluator(task, prompt)
+    this.staleKeys = new Set(this.lastHeld)
     this.shownAt = this.deps.now()
     this.pausedTotal = 0
     this.state = {
@@ -143,7 +208,7 @@ export class PracticeSession {
       prompt,
       errors: 0,
       showingError: false,
-      solution: null,
+      result: null,
       progress: this.evaluator.progress?.() ?? null,
       lastTimeMs,
       completed,
@@ -188,4 +253,17 @@ export class PracticeSession {
   private emit(): void {
     for (const listener of this.listeners) listener(this.state)
   }
+}
+
+/**
+ * Tasks asked by name accept any octave; the result shows the octave actually
+ * played, if the played keys are the solution shifted by whole octaves.
+ */
+export function inOctaveOf(solution: Solution, playedKeys: readonly number[]): Solution {
+  const expected = solutionKeys(solution).sort((a, b) => a - b)
+  const played = [...playedKeys].sort((a, b) => a - b)
+  if (played.length !== expected.length || played.length === 0) return solution
+  const shift = played[0] - expected[0]
+  if (shift === 0 || shift % 12 !== 0 || played.some((key, i) => key - expected[i] !== shift)) return solution
+  return { ...solution, chords: solution.chords.map((chord) => chord.map((p) => transposeOctaves(p, shift / 12))) }
 }

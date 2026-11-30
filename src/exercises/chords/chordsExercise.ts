@@ -83,7 +83,12 @@ export const chordsExercise: Exercise<ChordTask> = {
 
   solution(task): Solution {
     const voicing = task.kind === 'staff' ? task.voicing : nameVoicing(task)
-    return { midi: voicing.map(midiOf), pitches: voicing }
+    return {
+      label: { kind: 'chord', root: task.root, quality: task.quality, inversion: task.inversion },
+      chords: [voicing],
+      clef: task.kind === 'staff' ? task.clef : undefined,
+      key: parseKeyId(task.keyId),
+    }
   },
 }
 

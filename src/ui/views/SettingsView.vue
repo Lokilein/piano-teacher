@@ -99,6 +99,7 @@ const statusText = computed(() => {
       </label>
       <label class="row"><input v-model="settings.showNoteNames" type="checkbox" /> Notennamen unter der Note anzeigen</label>
       <label class="row"><input v-model="settings.showKeyboard" type="checkbox" /> Klaviatur unter der Notenzeile anzeigen</label>
+      <label class="row"><input v-model="settings.showResult" type="checkbox" /> Nach jeder Aufgabe die Auflösung zeigen</label>
     </section>
 
     <section>

@@ -1,4 +1,4 @@
-import type { ChordQuality, Clef, Direction, IntervalName, Inversion, Key, Pitch, PitchClass } from '@/theory'
+import { type ChordQuality, type Clef, type Direction, type IntervalName, type Inversion, type Key, type Pitch, type PitchClass, midiOf } from '@/theory'
 import type { ExerciseFilters } from './filters'
 
 export type Category = 'notes' | 'scales' | 'chords' | 'intervals'
@@ -49,10 +49,25 @@ export interface Progress {
   keys: number[]
 }
 
-/** Shown after skipping: keys to highlight plus the spelled notes. */
+/** What the task was, for the result page ("1. Umkehrung C-Dur-Akkord"). */
+export type SolutionLabel =
+  | { kind: 'note'; pitch: Pitch; anyOctave: boolean }
+  | { kind: 'scale'; key: Key }
+  | { kind: 'chord'; root: PitchClass; quality: ChordQuality; inversion: Inversion }
+  | { kind: 'interval'; interval: IntervalName; direction: Direction }
+
+/** The result page: what it was, and the notes as they are written. */
 export interface Solution {
-  midi: number[]
-  pitches: PitchClass[]
+  label: SolutionLabel
+  /** Arranged like on the staff: each inner array sounds together. */
+  chords: Pitch[][]
+  /** Set when the task was shown on a staff; otherwise the UI picks a fitting clef. */
+  clef?: Clef
+  key: Key
+}
+
+export function solutionKeys(solution: Solution): number[] {
+  return solution.chords.flat().map(midiOf)
 }
 
 export type Random = () => number

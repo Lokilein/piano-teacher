@@ -69,3 +69,9 @@ export function isInRange(pitch: Pitch, clef: Clef, range: RangeFilter): boolean
   if (midi < range.low || midi > range.high) return false
   return clef === 'treble' ? ledger >= -INWARD_LEDGER_LIMIT : ledger <= INWARD_LEDGER_LIMIT
 }
+
+/** A readable clef for notes that were not asked on a staff (e.g. a chord by name). */
+export function clefFor(pitches: readonly Pitch[]): Clef {
+  const average = pitches.reduce((sum, p) => sum + midiOf(p), 0) / Math.max(1, pitches.length)
+  return average >= 60 ? 'treble' : 'bass'
+}
