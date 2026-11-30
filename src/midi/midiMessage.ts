@@ -13,7 +13,7 @@ export function parseMidiMessage(data: Uint8Array, time: number): KeyEvent | nul
   const command = data[0] & 0xf0
   const midi = data[1]
   const velocity = data[2]
-  if (command === NOTE_ON && velocity > 0) return { type: 'on', midi, time }
-  if (command === NOTE_OFF || (command === NOTE_ON && velocity === 0)) return { type: 'off', midi, time }
+  if (command === NOTE_ON && velocity > 0) return { type: 'on', midi, time, velocity, source: 'piano' }
+  if (command === NOTE_OFF || (command === NOTE_ON && velocity === 0)) return { type: 'off', midi, time, source: 'piano' }
   return null
 }

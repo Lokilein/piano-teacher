@@ -197,3 +197,35 @@ describe('PracticeSession with scales', () => {
     expect(recorded[0]).toMatchObject({ taskId: 'scale:C:major', errors: 1, timeMs: 3700 })
   })
 })
+
+describe('PracticeSession – replay of my answer', () => {
+  const fromPiano = (type: 'on' | 'off', midi: number, time: number): NoteInput => ({
+    type,
+    midi,
+    time,
+    held: new Set(type === 'on' ? [midi] : []),
+    velocity: 64,
+    source: 'piano',
+  })
+
+  it('offers the last run played on the piano, including the release after success', () => {
+    const { session, target, advance } = setup(true)
+    advance(100)
+    session.handleInput(fromPiano('on', target() + 1, 1100))
+    session.handleInput(fromPiano('off', target() + 1, 1150))
+    session.handleInput(fromPiano('on', target(), 1200))
+    expect(session.snapshot.result?.hasOwnAnswer).toBe(true)
+    session.handleInput(fromPiano('off', target(), 1500))
+    expect(session.answerPerformance()).toEqual([{ midi: target(), startMs: 0, durationMs: 300, velocity: 64 }])
+  })
+
+  it('has no own answer for on-screen clicks or when given up without playing', () => {
+    const { session, target, press } = setup(true)
+    press(target())
+    expect(session.snapshot.result?.hasOwnAnswer).toBe(false)
+    session.continue()
+    session.giveUp()
+    expect(session.snapshot.result?.hasOwnAnswer).toBe(false)
+    expect(session.answerPerformance()).toEqual([])
+  })
+})

@@ -1,4 +1,5 @@
 import { parseMidiMessage } from './midiMessage'
+import { EchoGuard, MidiNoteOutput } from './midiOutput'
 import type { NoteInputHub } from './noteInputHub'
 
 export interface MidiDevice {
@@ -15,6 +16,8 @@ export type MidiStatus =
 
 export interface MidiConnectionEvents {
   onStatusChange(status: MidiStatus, devices: MidiDevice[]): void
+  /** The piano's MIDI-Out port, or null – then sound comes from the tablet. */
+  onOutputChange?(output: MidiNoteOutput | null): void
 }
 
 /**
@@ -24,7 +27,9 @@ export interface MidiConnectionEvents {
 export class WebMidiConnection {
   private access: MIDIAccess | null = null
   private activeInput: MIDIInput | null = null
+  private activeOutput: MIDIOutput | null = null
   private preferredId: string | null = null
+  private readonly echoGuard = new EchoGuard()
 
   constructor(
     private readonly hub: NoteInputHub,
@@ -72,12 +77,25 @@ export class WebMidiConnection {
         target.onmidimessage = (message) => {
           if (!message.data) return
           const event = parseMidiMessage(message.data, message.timeStamp)
-          if (event) this.hub.push(event)
+          if (event && !this.echoGuard.isEcho(event)) this.hub.push(event)
         }
       }
     }
+    this.attachOutput(target)
     const deviceList = inputs.map(toDevice)
     this.events.onStatusChange(target ? { state: 'connected', device: toDevice(target) } : { state: 'noDevice' }, deviceList)
+  }
+
+  /**
+   * The output of the same instrument as the input: a piano names both ports alike.
+   * A single output is taken as well, since then there is nothing to mix up.
+   */
+  private attachOutput(input: MIDIInput | null): void {
+    const outputs = this.access ? [...(this.access.outputs?.values() ?? [])].filter((o) => o.state === 'connected') : []
+    const target = input ? (outputs.find((o) => o.name === input.name) ?? (outputs.length === 1 ? outputs[0] : null)) : null
+    if (target === this.activeOutput) return
+    this.activeOutput = target
+    this.events.onOutputChange?.(target ? new MidiNoteOutput(target, this.echoGuard) : null)
   }
 }
 

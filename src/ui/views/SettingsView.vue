@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { backupFileName, requestPersistentStorage } from '@/storage'
 import SegmentedControl from '../components/SegmentedControl.vue'
-import { storage } from '../services'
+import { sound, storage } from '../services'
+import { performChord } from '@/theory'
 import { useMidiStore } from '../stores/midi'
 import { useSettingsStore } from '../stores/settings'
 
@@ -100,6 +101,15 @@ const statusText = computed(() => {
       <label class="row"><input v-model="settings.showNoteNames" type="checkbox" /> Notennamen unter der Note anzeigen</label>
       <label class="row"><input v-model="settings.showKeyboard" type="checkbox" /> Klaviatur unter der Notenzeile anzeigen</label>
       <label class="row"><input v-model="settings.showResult" type="checkbox" /> Nach jeder Aufgabe die Auflösung zeigen</label>
+    </section>
+
+    <section>
+      <h2>Ton</h2>
+      <p>
+        {{ midi.soundOnPiano ? 'Die App spielt über das Piano (MIDI-Out).' : 'Die App spielt über den Lautsprecher des Tablets.' }}
+        <button @click="sound.play(performChord([60, 64, 67], 'togetherThenBroken'))">▶ Testton</button>
+      </p>
+      <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (Musterlösung, danach meine Antwort vom Piano)</label>
     </section>
 
     <section>

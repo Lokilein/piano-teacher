@@ -7,8 +7,8 @@ import { solutionDetails, solutionNotes, solutionTitle } from '../solutionText'
 import { formatSeconds } from '../format'
 import StaffDisplay from './StaffDisplay.vue'
 
-const props = defineProps<{ result: Result }>()
-defineEmits<{ continue: [] }>()
+const props = defineProps<{ result: Result; playing: boolean }>()
+defineEmits<{ continue: []; play: [which: 'solution' | 'answer']; stop: [] }>()
 const { settings } = useSettingsStore()
 
 const solution = computed(() => props.result.solution)
@@ -37,6 +37,13 @@ const heading = computed(() => {
       <div class="title">{{ unbreakable(solutionTitle(solution, settings.naming)) }}</div>
       <div v-for="line in solutionDetails(solution, settings.naming)" :key="line" class="detail">{{ line }}</div>
       <div class="notes">{{ solutionNotes(solution, settings.naming) }}</div>
+      <div class="listen">
+        <button v-if="playing" @click="$emit('stop')">■ Stopp</button>
+        <template v-else>
+          <button @click="$emit('play', 'solution')">▶ Musterlösung</button>
+          <button v-if="result.hasOwnAnswer" @click="$emit('play', 'answer')">▶ Meine Antwort</button>
+        </template>
+      </div>
       <button class="primary large" @click="$emit('continue')">Weiter</button>
       <div class="hint">oder beliebige Taste am Piano, Enter oder Leertaste</div>
     </div>
@@ -86,6 +93,11 @@ const heading = computed(() => {
 .notes {
   font-size: clamp(1.4rem, 4vh, 2.2rem);
   margin-bottom: 0.75rem;
+}
+.listen {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 .hint {
   font-size: 0.9rem;

@@ -45,6 +45,8 @@ export interface NoteInput {
   /** Same time base as performance.now(). */
   time: number
   held: ReadonlySet<number>
+  velocity?: number
+  source?: 'piano' | 'screen'
 }
 
 export type Verdict = 'pending' | 'error' | 'success'

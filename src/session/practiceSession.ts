@@ -10,8 +10,9 @@ import {
   type Task,
   solutionKeys,
 } from '@/exercises'
-import { transposeOctaves } from '@/theory'
+import { type TimedNote, transposeOctaves } from '@/theory'
 import { type AttemptRecord, localDay } from '@/storage'
+import { AnswerRecording } from './answerRecording'
 import { pickNextTask } from './selection'
 import { type ProblemPolicy, type TaskStats, DEFAULT_PROBLEM_POLICY, analyzeCategory } from './statistics'
 
@@ -35,6 +36,8 @@ export interface Result {
   timeMs: number | null
   /** Keys that solved the task – shown instead of the textbook octave. */
   playedKeys: number[]
+  /** The last run was played on the piano and can be replayed ("Meine Antwort"). */
+  hasOwnAnswer: boolean
 }
 
 export interface SessionSnapshot {
@@ -86,6 +89,7 @@ export class PracticeSession {
   /** Keys held while the task appeared (e.g. the key that continued); they must not count for it. */
   private staleKeys = new Set<number>()
   private lastHeld: ReadonlySet<number> = new Set()
+  private recording = new AnswerRecording()
 
   constructor(private readonly deps: SessionDependencies) {
     this.history = [...deps.history]
@@ -106,15 +110,20 @@ export class PracticeSession {
   handleInput(raw: NoteInput): void {
     const input = this.withoutStaleKeys(raw)
     if (this.state.phase === 'result') {
-      if (input.type === 'on' && input.time - this.resultShownAt >= RESULT_INPUT_DELAY_MS) this.next()
+      // Releasing the last keys still belongs to the answer: it sets how long they ring.
+      if (input.type === 'off') this.recording.release(input.midi, input.time)
+      else if (input.time - this.resultShownAt >= RESULT_INPUT_DELAY_MS) this.next()
       return
     }
     if (this.state.phase !== 'running') return
+    this.record(input)
     const verdict = this.evaluator.handle(input)
     const progress = this.evaluator.progress?.() ?? null
     if (verdict === 'error') {
+      this.recording.restartRun(input.type === 'on', input.type === 'on' && (progress?.keys.includes(input.midi) ?? false))
       this.update({ errors: this.state.errors + 1, showingError: true, progress })
     } else if (verdict === 'success') {
+      this.recording.finish(input.time)
       this.update({ progress })
       this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal), this.playedKeys(input, progress))
     } else if (input.type === 'on') {
@@ -147,6 +156,11 @@ export class PracticeSession {
     this.showResult('gaveUp', null, [])
   }
 
+  /** "Meine Antwort": the last run as played on the piano; empty if there is none. */
+  answerPerformance(): TimedNote[] {
+    return this.recording.hasPianoAnswer ? this.recording.performance(this.deps.now()) : []
+  }
+
   /** Leaves the result page (button or computer keyboard). */
   continue(): void {
     if (this.state.phase === 'result') this.next()
@@ -173,13 +187,19 @@ export class PracticeSession {
     const { task, prompt } = this.state
     const solution = inOctaveOf(this.deps.exerciseFor(task).solution(task, prompt), playedKeys)
     this.resultShownAt = this.deps.now()
-    this.update({ phase: 'result', showingError: false, result: { outcome, solution, timeMs, playedKeys } })
+    const hasOwnAnswer = this.recording.hasPianoAnswer
+    this.update({ phase: 'result', showingError: false, result: { outcome, solution, timeMs, playedKeys, hasOwnAnswer } })
   }
 
   /** The keys that solved the task: the completed run, or the keys held together. */
   private playedKeys(input: NoteInput, progress: Progress | null): number[] {
     if (progress && progress.done === progress.total) return progress.keys
     return [...input.held].sort((a, b) => a - b)
+  }
+
+  private record(input: NoteInput): void {
+    if (input.type === 'on') this.recording.press(input.midi, input.time, input.velocity, input.source === 'piano')
+    else this.recording.release(input.midi, input.time)
   }
 
   private withoutStaleKeys(input: NoteInput): NoteInput {
@@ -199,6 +219,7 @@ export class PracticeSession {
     const exercise = this.deps.exerciseFor(task)
     const prompt = exercise.present(task, random)
     this.evaluator = exercise.createEvaluator(task, prompt)
+    this.recording = new AnswerRecording()
     this.staleKeys = new Set(this.lastHeld)
     this.shownAt = this.deps.now()
     this.pausedTotal = 0

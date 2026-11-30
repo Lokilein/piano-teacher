@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import {
   type Category,
   type ExerciseFilters,
@@ -9,10 +9,10 @@ import {
   exerciseFor,
 } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
-import { PracticeSession, type SessionSnapshot } from '@/session'
+import { PracticeSession, type SessionPhase, type SessionSnapshot, solutionPerformance } from '@/session'
 import { createWakeLock } from '../composables/useWakeLock'
 import type { PracticeMode } from '../categories'
-import { inputHub, storage } from '../services'
+import { inputHub, sound, storage } from '../services'
 import { useSettingsStore } from './settings'
 import { plainCopy } from '../plainCopy'
 
@@ -26,6 +26,11 @@ export const DEFAULT_MIX: MixSettings = { categories: [...CATEGORIES], selection
 
 const settingsKey = (mode: PracticeMode) => `filters:${mode}`
 
+/** Silence between the solution and my own answer, so the two are heard as separate. */
+const ANSWER_PAUSE_MS = 700
+
+export type Playback = 'solution' | 'answer' | 'both'
+
 /** Connects a PracticeSession with the input hub, storage and screen wake lock. */
 export const usePracticeStore = defineStore('practice', () => {
   const snapshot = shallowRef<SessionSnapshot | null>(null)
@@ -33,6 +38,10 @@ export const usePracticeStore = defineStore('practice', () => {
   let session: PracticeSession | null = null
   let cleanup: (() => void)[] = []
   const wakeLock = createWakeLock()
+  const playing = ref(false)
+  sound.onPlayingChange((value) => (playing.value = value))
+  /** Every new playback or stop increments it, so an older playback does not continue. */
+  let playbackId = 0
 
   function defaultFilters(category: Category): ExerciseFilters {
     return plainCopy(exerciseFor(category).defaultFilters)
@@ -87,14 +96,42 @@ export const usePracticeStore = defineStore('practice', () => {
       showResult: useSettingsStore().settings.showResult,
     })
     const current = session
+    let previousPhase: SessionPhase | null = null
     cleanup = [
-      current.subscribe((s) => (snapshot.value = s)),
+      current.subscribe((s) => {
+        snapshot.value = s
+        if (s.phase === 'result' && previousPhase !== 'result' && useSettingsStore().settings.autoPlaySolution) void play('both')
+        else if (s.phase !== 'result' && previousPhase === 'result') stopSound()
+        previousPhase = s.phase
+      }),
       inputHub.subscribe((event) => current.handleInput(event)),
     ]
     void wakeLock.enable()
   }
 
+  /** Result page: the solution, my own answer from the piano, or both one after another. */
+  async function play(which: Playback) {
+    const id = ++playbackId
+    const result = snapshot.value?.result
+    const current = session
+    if (!result || !current) return
+    if (which !== 'answer') {
+      await sound.play(solutionPerformance(result.solution))
+      if (id !== playbackId || which === 'solution' || !result.hasOwnAnswer) return
+      await new Promise((resolve) => setTimeout(resolve, ANSWER_PAUSE_MS))
+      if (id !== playbackId) return
+    }
+    // Taken only now, so keys released during the solution ring as long as they were held.
+    await sound.play(current.answerPerformance())
+  }
+
+  function stopSound() {
+    playbackId++
+    sound.stop()
+  }
+
   function stop() {
+    stopSound()
     cleanup.forEach((fn) => fn())
     cleanup = []
     session = null
@@ -119,5 +156,8 @@ export const usePracticeStore = defineStore('practice', () => {
     skipInvalid: () => session?.skipInvalid(),
     giveUp: () => session?.giveUp(),
     continueAfterSolution: () => session?.continue(),
+    playing,
+    play,
+    stopSound,
   }
 })

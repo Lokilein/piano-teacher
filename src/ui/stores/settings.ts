@@ -19,6 +19,8 @@ export interface AppSettings {
   showResult: boolean
   /** Category trends use only random-mode attempts by default (problem mode skews them). */
   trendsRandomOnly: boolean
+  /** Play the solution (and my own answer) as soon as the result page appears. */
+  autoPlaySolution: boolean
 }
 
 const DEFAULTS: AppSettings = {
@@ -30,6 +32,7 @@ const DEFAULTS: AppSettings = {
   problemWindow: DEFAULT_PROBLEM_POLICY.window,
   errorWindow: DEFAULT_PROBLEM_POLICY.errorWindow,
   trendsRandomOnly: true,
+  autoPlaySolution: true,
 }
 
 const STORAGE_KEY = 'app'

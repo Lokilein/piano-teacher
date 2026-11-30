@@ -53,7 +53,13 @@ The end-to-end tests start the dev server themselves, or reuse one that is alrea
 **Always use the same port.** Stored data is tied to the address and port.
 To update: copy the new `dist` over the old one, start the server, open the app, confirm "Jetzt aktualisieren" and stop the server again.
 
+## Sound
+
+With the piano connected, the app plays through the piano itself (MIDI-Out): the solution on the result page, the on-screen keyboard and the replay of your own answer. Without a piano it uses piano samples through the tablet's speaker; they are part of the build and work offline.
+Keys played on the piano are never echoed. If a piano sends the app's notes back (MIDI thru), these echoes are ignored.
+
 ## Miscellaneous
 
 - `npm run icons` regenerates the PWA icons from `public/favicon.svg`.
 - JSON backup export and import are in the app under "Einstellungen → Daten".
+- Piano samples: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (see `public/samples/LICENSE.txt`).

@@ -38,7 +38,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        // The piano samples are included, so the sound also works offline.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,mp3}'],
         // VexFlow embeds its music fonts and is larger than Workbox' 2 MB default.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },

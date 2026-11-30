@@ -126,7 +126,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
       <div class="stage">
         <div v-if="snapshot.phase === 'paused'" class="paused">Pause – die Uhr steht.</div>
-        <ResultPanel v-else-if="snapshot.result" :result="snapshot.result" @continue="practice.continueAfterSolution()" />
+        <ResultPanel
+          v-else-if="snapshot.result"
+          :result="snapshot.result"
+          :playing="practice.playing"
+          @continue="practice.continueAfterSolution()"
+          @play="practice.play"
+          @stop="practice.stopSound()"
+        />
         <PromptView v-else :prompt="snapshot.prompt" :status="status" />
       </div>
 

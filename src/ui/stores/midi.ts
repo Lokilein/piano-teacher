@@ -1,14 +1,18 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { type MidiDevice, type MidiStatus, WebMidiConnection } from '@/midi'
-import { inputHub } from '../services'
+import { inputHub, sound } from '../services'
 import { useSettingsStore } from './settings'
+
+const SCREEN_KEY_VELOCITY = 80
 
 export const useMidiStore = defineStore('midi', () => {
   const status = ref<MidiStatus>({ state: 'idle' })
   const devices = ref<MidiDevice[]>([])
   /** Mirror of the hub's held keys for display. */
   const held = shallowRef<ReadonlySet<number>>(new Set())
+  /** The app's sound comes from the piano (MIDI-Out) instead of the tablet. */
+  const soundOnPiano = ref(false)
 
   inputHub.subscribe((event) => {
     held.value = event.held
@@ -18,6 +22,10 @@ export const useMidiStore = defineStore('midi', () => {
     onStatusChange(newStatus, newDevices) {
       status.value = newStatus
       devices.value = newDevices
+    },
+    onOutputChange(output) {
+      sound.setExternal(output)
+      soundOnPiano.value = output !== null
     },
   })
 
@@ -30,14 +38,16 @@ export const useMidiStore = defineStore('midi', () => {
     connection.selectDevice(id)
   }
 
-  /** On-screen keyboard input goes through the same hub as the piano. */
+  /** On-screen keyboard input goes through the same hub as the piano; unlike the piano it needs a sound. */
   function pressVirtual(midi: number) {
-    inputHub.push({ type: 'on', midi, time: performance.now() })
+    sound.keyDown(midi, SCREEN_KEY_VELOCITY)
+    inputHub.push({ type: 'on', midi, time: performance.now(), source: 'screen' })
   }
 
   function releaseVirtual(midi: number) {
-    inputHub.push({ type: 'off', midi, time: performance.now() })
+    sound.keyUp(midi)
+    inputHub.push({ type: 'off', midi, time: performance.now(), source: 'screen' })
   }
 
-  return { status, devices, held, start, selectDevice, pressVirtual, releaseVirtual }
+  return { status, devices, held, soundOnPiano, start, selectDevice, pressVirtual, releaseVirtual }
 })

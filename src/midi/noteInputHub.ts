@@ -4,6 +4,10 @@ export interface KeyEvent {
   midi: number
   /** Same time base as performance.now(). */
   time: number
+  /** Only from the piano (1–127); the replay of an answer keeps its dynamics. */
+  velocity?: number
+  /** The piano sounds by itself, the on-screen keyboard has to be made audible. */
+  source?: 'piano' | 'screen'
 }
 
 /** A key event enriched with all keys held after it – chords need the full picture. */
