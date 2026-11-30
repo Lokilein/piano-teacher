@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import type { AttemptRecord } from '@/storage'
+import { analyzeCategory, median, percentile } from './statistics'
+import { pickNextTask, taskWeights } from './selection'
+import type { Task } from '@/exercises'
+
+let clock = 0
+const attempt = (taskId: string, timeMs: number | null, errors = 0): AttemptRecord => ({
+  taskId,
+  category: 'notes',
+  timeMs,
+  errors,
+  gaveUp: timeMs === null,
+  selection: 'random',
+  at: clock++,
+  day: '2026-11-30',
+})
+const repeat = (taskId: string, times: number[]) => times.map((t) => attempt(taskId, t))
+
+describe('median and percentile', () => {
+  it('computes medians', () => {
+    expect(median([3, 1, 2])).toBe(2)
+    expect(median([1, 2, 3, 4])).toBe(2.5)
+    expect(median([])).toBeNull()
+  })
+
+  it('interpolates percentiles', () => {
+    expect(percentile([0, 10], 0.7)).toBe(7)
+    expect(percentile([5], 0.7)).toBe(5)
+  })
+})
+
+describe('problem cases', () => {
+  const fastTasks = ['a', 'b', 'c', 'd'].flatMap((id) => repeat(id, [1000, 1000, 1000]))
+
+  it('treats tasks with fewer than 3 timed attempts as problem cases', () => {
+    const stats = analyzeCategory([...fastTasks, ...repeat('new', [500, 500])], ['new', 'never'])
+    expect(stats.get('new')!.reasons).toEqual(['noData'])
+    expect(stats.get('never')!.reasons).toEqual(['noData'])
+    expect(stats.get('a')!.reasons).toEqual([])
+  })
+
+  it('marks tasks slower than the 70th percentile of their category', () => {
+    const stats = analyzeCategory([...fastTasks, ...repeat('slow', [5000, 5000, 5000])], [])
+    expect(stats.get('slow')!.reasons).toEqual(['slow'])
+  })
+
+  it('only uses the last attempts so old beginner times fade out', () => {
+    const history = [...fastTasks, ...repeat('improved', [9000, 9000, 9000, 1000, 1000, 1000])]
+    const stats = analyzeCategory(history, [], { window: 3, minAttempts: 3, errorWindow: 3, slowPercentile: 0.7 })
+    expect(stats.get('improved')!.median).toBe(1000)
+    expect(stats.get('improved')!.reasons).toEqual([])
+  })
+
+  it('marks tasks with recent errors or give-ups', () => {
+    const history = [...fastTasks, attempt('e', 1000, 2), attempt('e', 1000), attempt('e', 1000)]
+    expect(analyzeCategory(history, []).get('e')!.reasons).toEqual(['errors'])
+    const recovered = [...history, ...repeat('e', [1000, 1000, 1000])]
+    expect(analyzeCategory(recovered, []).get('e')!.reasons).toEqual([])
+    const gaveUp = [...recovered, attempt('e', null)]
+    expect(analyzeCategory(gaveUp, []).get('e')!.reasons).toEqual(['errors'])
+  })
+})
+
+describe('task selection', () => {
+  const tasks: Task[] = ['a', 'b', 'c'].map((id) => ({ id, category: 'notes' }))
+
+  it('never repeats the previous task', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(pickNextTask(tasks, 'a', 'random', new Map(), Math.random).id).not.toBe('a')
+    }
+  })
+
+  it('repeats when there is only one task', () => {
+    expect(pickNextTask([tasks[0]], 'a', 'random', new Map(), Math.random).id).toBe('a')
+  })
+
+  it('picks only problem cases in problem mode, falling back to all', () => {
+    const stats = analyzeCategory(
+      [...repeat('a', [1000, 1000, 1000]), ...repeat('b', [1000, 1000, 1000]), ...repeat('c', [1000, 1000, 1000])],
+      ['a', 'b', 'c'],
+    )
+    const withProblem = new Map(stats)
+    withProblem.set('c', { ...stats.get('c')!, reasons: ['slow'] })
+    for (let i = 0; i < 20; i++) expect(pickNextTask(tasks, null, 'problems', withProblem, Math.random).id).toBe('c')
+    expect(['a', 'b', 'c']).toContain(pickNextTask(tasks, null, 'problems', stats, Math.random).id)
+  })
+
+  it('weights slow tasks higher but never excludes fast ones', () => {
+    const stats = analyzeCategory(
+      [...repeat('a', [500, 500, 500]), ...repeat('b', [1000, 1000, 1000]), ...repeat('c', [4000, 4000, 4000])],
+      [],
+    )
+    const [a, b, c] = taskWeights(tasks, stats)
+    expect(a).toBeGreaterThan(0)
+    expect(a).toBeLessThan(b)
+    expect(b).toBeLessThan(c)
+  })
+})

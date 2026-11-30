@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.idea/workspace.xml
+.idea/shelf/
+*.local
+coverage/
+test-results/
+playwright-report/
