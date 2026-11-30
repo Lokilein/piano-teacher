@@ -37,6 +37,14 @@ export type NoteTask = Task & { category: 'notes'; keyIds: string[] } & (
 export const notesExercise: Exercise<NoteTask> = {
   category: 'notes',
 
+  defaultFilters: {
+    keys: { kind: 'maxAccidentals', max: 2 },
+    clef: 'both',
+    range: { kind: 'ledger', ledgerLines: 2 },
+    prompt: 'both',
+    selection: 'random',
+  },
+
   generate(filters: ExerciseFilters): NoteTask[] {
     const tasks = new Map<string, NoteTask>()
     for (const key of selectedKeys(filters.keys)) {

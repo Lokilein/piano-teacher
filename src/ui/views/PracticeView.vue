@@ -60,13 +60,23 @@ function formatSeconds(ms: number | null): string {
 
 <template>
   <div class="practice">
-    <template v-if="!snapshot">
-      <header class="setup-header">
+    <div v-if="!snapshot" class="setup">
+      <div class="setup-filters">
         <h2>{{ CATEGORY_LABELS[category] }}</h2>
-        <button class="primary large" :disabled="taskCount === 0" @click="start">Start</button>
-      </header>
-      <FilterPanel v-if="filters" v-model="filters" :category="category" :task-count="taskCount" />
-    </template>
+        <FilterPanel
+          v-if="filters"
+          v-model="filters"
+          :category="category"
+          :defaults="practice.defaultFilters(category)"
+        />
+      </div>
+      <div class="setup-start">
+        <button class="start-button" :disabled="taskCount === 0" @click="start">Start</button>
+        <p class="count" :class="{ empty: taskCount === 0 }">
+          {{ taskCount === 0 ? 'Keine Aufgaben für diese Auswahl' : `${taskCount} ${taskCount === 1 ? 'Aufgabe' : 'Aufgaben'}` }}
+        </p>
+      </div>
+    </div>
 
     <template v-else>
       <div class="toolbar">
@@ -113,13 +123,61 @@ function formatSeconds(ms: number | null): string {
   gap: 1rem;
   height: 100%;
 }
-.setup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.setup {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 560px) 1fr;
+  gap: 2rem;
 }
-.setup-header h2 {
+.setup-filters {
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+.setup-filters h2 {
+  margin: 0 0 0.5rem;
+}
+.setup-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+}
+.start-button {
+  width: clamp(160px, 26vmin, 240px);
+  height: clamp(160px, 26vmin, 240px);
+  border-radius: 50%;
+  border: none;
+  background: var(--start);
+  color: #fff;
+  font-size: clamp(1.8rem, 5vmin, 2.6rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  justify-content: center;
+  box-shadow: 0 10px 28px rgba(200, 40, 30, 0.35);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.start-button:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: 0 4px 12px rgba(200, 40, 30, 0.35);
+}
+.start-button:disabled {
+  background: #c9c4bc;
+  box-shadow: none;
+}
+.count {
   margin: 0;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.count.empty {
+  color: var(--error);
+}
+@media (max-width: 800px) {
+  .setup {
+    grid-template-columns: 1fr;
+  }
 }
 .toolbar {
   display: flex;

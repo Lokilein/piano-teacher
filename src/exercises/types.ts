@@ -43,6 +43,8 @@ export type Random = () => number
 
 export interface Exercise<T extends Task = Task> {
   category: Category
+  /** Used until the user has changed the filters of this category. */
+  defaultFilters: ExerciseFilters
   generate(filters: ExerciseFilters): T[]
   present(task: T, random: Random): Prompt
   createEvaluator(task: T, prompt: Prompt): Evaluator

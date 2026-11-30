@@ -2,74 +2,67 @@
 import { computed, onMounted, ref } from 'vue'
 import type { Category, ClefFilter, ExerciseFilters, PromptFilter, SelectionMode } from '@/exercises'
 import type { PresetRecord } from '@/storage'
-import {
-  ALL_KEYS,
-  C_MAJOR,
-  HIGHEST_PIANO_KEY,
-  LOWEST_PIANO_KEY,
-  keyId,
-  keyName,
-  pitchName,
-  signatureFifths,
-  spellInKey,
-} from '@/theory'
+import { ALL_KEYS, type Mode, HIGHEST_PIANO_KEY, LOWEST_PIANO_KEY, keyId, keyName, signatureFifths } from '@/theory'
 import { storage } from '../services'
-import { plainCopy } from '../plainCopy'
 import { useSettingsStore } from '../stores/settings'
-import SegmentedControl from './SegmentedControl.vue'
+import { plainCopy } from '../plainCopy'
+import {
+  CLEF_LABELS,
+  PROMPT_LABELS,
+  SELECTION_LABELS,
+  keyLabel,
+  keysSummary,
+  rangeSummary,
+} from '../filterSummary'
+import ChoiceChips from './ChoiceChips.vue'
+import FilterSection from './FilterSection.vue'
 
-const props = defineProps<{ category: Category; taskCount: number }>()
+const props = defineProps<{ category: Category; defaults: ExerciseFilters }>()
 const filters = defineModel<ExerciseFilters>({ required: true })
 const { settings } = useSettingsStore()
 
-const keyOptions = computed(() =>
-  [...ALL_KEYS]
-    .sort((a, b) => signatureFifths(a) - signatureFifths(b) || a.mode.localeCompare(b.mode))
-    .map((key) => ({ id: keyId(key), label: `${keyName(key, settings.naming)} (${signatureLabel(signatureFifths(key))})` })),
-)
+type SectionId = 'keys' | 'prompt' | 'clef' | 'range' | 'selection' | 'presets'
+/** Only one row is open at a time, so the list stays short. */
+const openSection = ref<SectionId | null>(null)
+const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
 
-function signatureLabel(fifths: number): string {
-  if (fifths === 0) return 'keine Vorzeichen'
-  return `${Math.abs(fifths)} ${fifths > 0 ? '♯' : '♭'}`
-}
-
-const pianoKeys = computed(() => {
-  const keys = []
-  for (let midi = LOWEST_PIANO_KEY; midi <= HIGHEST_PIANO_KEY; midi++) {
-    keys.push({ midi, label: pitchName(spellInKey(midi, C_MAJOR), settings.naming) })
-  }
-  return keys
-})
-
-const clefOptions: { value: ClefFilter; label: string }[] = [
-  { value: 'treble', label: 'Violin' },
-  { value: 'bass', label: 'Bass' },
-  { value: 'both', label: 'Beide' },
-]
-const promptOptions: { value: PromptFilter; label: string }[] = [
-  { value: 'staff', label: 'Als Note' },
-  { value: 'name', label: 'Als Name' },
-  { value: 'both', label: 'Beides' },
-]
-const selectionOptions: { value: SelectionMode; label: string }[] = [
-  { value: 'random', label: 'Zufall' },
-  { value: 'problems', label: 'Problemfälle' },
-  { value: 'weighted', label: 'Gewichtet' },
-]
+const options = <T extends string>(labels: Record<T, string>) =>
+  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
+const clefOptions = options<ClefFilter>(CLEF_LABELS)
+const promptOptions = options<PromptFilter>(PROMPT_LABELS)
+const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
 
 const keyMode = computed({
   get: () => filters.value.keys.kind,
   set: (kind) => {
-    filters.value.keys = kind === 'single' ? { kind, keyId: keyId(C_MAJOR) } : { kind, max: 0 }
+    filters.value.keys = kind === 'single' ? { kind, keyId: 'C:major' } : { kind, max: 2 }
   },
 })
+
+const accidentalOptions = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: n === 0 ? 'keine' : String(n) }))
+
+const keysByMode = (mode: Mode) =>
+  ALL_KEYS.filter((k) => k.mode === mode)
+    .sort((a, b) => signatureFifths(a) - signatureFifths(b))
+    .map((k) => ({ value: keyId(k), label: keyName(k, settings.naming) }))
+const majorKeys = computed(() => keysByMode('major'))
+const minorKeys = computed(() => keysByMode('minor'))
 
 const rangeMode = computed({
   get: () => filters.value.range.kind,
   set: (kind) => {
-    filters.value.range = kind === 'ledger' ? { kind, ledgerLines: 1 } : { kind, low: 48, high: 84 }
+    filters.value.range = kind === 'ledger' ? { kind, ledgerLines: 2 } : { kind, low: 48, high: 84 }
   },
 })
+const ledgerOptions = [0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 0 ? 'keine' : String(n) }))
+
+const pianoKeys = computed(() => {
+  const keys = []
+  for (let midi = LOWEST_PIANO_KEY; midi <= HIGHEST_PIANO_KEY; midi++) keys.push({ midi, label: keyLabel(midi, settings.naming) })
+  return keys
+})
+
+const usesStaff = computed(() => filters.value.prompt !== 'name')
 
 // Presets
 const presets = ref<PresetRecord[]>([])
@@ -90,6 +83,7 @@ async function savePreset() {
 
 function applyPreset(preset: PresetRecord) {
   filters.value = plainCopy(preset.filters as ExerciseFilters)
+  openSection.value = null
 }
 
 async function removePreset(preset: PresetRecord) {
@@ -99,127 +93,122 @@ async function removePreset(preset: PresetRecord) {
   }
 }
 
-onMounted(loadPresets)
+function resetToDefaults() {
+  filters.value = plainCopy(props.defaults)
+  openSection.value = null
+}
 
-const maxAccidentalChoices = [0, 1, 2, 3, 4, 5, 6, 7]
+onMounted(loadPresets)
 </script>
 
 <template>
   <div class="filters">
-    <section>
-      <h3>Tonarten</h3>
-      <SegmentedControl
+    <FilterSection title="Tonarten" :summary="keysSummary(filters, settings.naming)" :open="openSection === 'keys'" @toggle="toggle('keys')">
+      <ChoiceChips
         v-model="keyMode"
         :options="[
-          { value: 'maxAccidentals', label: 'Bis n Vorzeichen' },
+          { value: 'maxAccidentals', label: 'Nach Anzahl Vorzeichen' },
           { value: 'single', label: 'Einzelne Tonart' },
         ]"
       />
-      <select v-if="filters.keys.kind === 'maxAccidentals'" v-model.number="filters.keys.max">
-        <option v-for="n in maxAccidentalChoices" :key="n" :value="n">
-          {{ n === 0 ? 'Keine Vorzeichen (C-Dur/a-Moll)' : `bis ${n} Vorzeichen` }}
-        </option>
-      </select>
-      <select v-else v-model="filters.keys.keyId">
-        <option v-for="option in keyOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
-      </select>
-    </section>
+      <template v-if="filters.keys.kind === 'maxAccidentals'">
+        <span class="hint">Höchstens so viele Vorzeichen:</span>
+        <ChoiceChips v-model="filters.keys.max" :options="accidentalOptions" />
+      </template>
+      <template v-else>
+        <span class="hint">Dur</span>
+        <ChoiceChips v-model="filters.keys.keyId" :options="majorKeys" />
+        <span class="hint">Moll</span>
+        <ChoiceChips v-model="filters.keys.keyId" :options="minorKeys" />
+      </template>
+    </FilterSection>
 
-    <section>
-      <h3>Abfrageart</h3>
-      <SegmentedControl v-model="filters.prompt" :options="promptOptions" />
-    </section>
+    <FilterSection title="Abfrageart" :summary="PROMPT_LABELS[filters.prompt]" :open="openSection === 'prompt'" @toggle="toggle('prompt')">
+      <ChoiceChips v-model="filters.prompt" :options="promptOptions" />
+    </FilterSection>
 
-    <section v-if="filters.prompt !== 'name'">
-      <h3>Schlüssel</h3>
-      <SegmentedControl v-model="filters.clef" :options="clefOptions" />
-    </section>
+    <FilterSection
+      v-if="usesStaff"
+      title="Schlüssel"
+      :summary="CLEF_LABELS[filters.clef]"
+      :open="openSection === 'clef'"
+      @toggle="toggle('clef')"
+    >
+      <ChoiceChips v-model="filters.clef" :options="clefOptions" />
+    </FilterSection>
 
-    <section v-if="filters.prompt !== 'name'">
-      <h3>Tonumfang</h3>
-      <SegmentedControl
+    <FilterSection
+      v-if="usesStaff"
+      title="Tonumfang"
+      :summary="rangeSummary(filters, settings.naming)"
+      :open="openSection === 'range'"
+      @toggle="toggle('range')"
+    >
+      <ChoiceChips
         v-model="rangeMode"
         :options="[
           { value: 'ledger', label: 'Notenzeile + Hilfslinien' },
           { value: 'keys', label: 'Tastenbereich' },
         ]"
       />
-      <select v-if="filters.range.kind === 'ledger'" v-model.number="filters.range.ledgerLines">
-        <option v-for="n in [0, 1, 2, 3, 4]" :key="n" :value="n">
-          {{ n === 0 ? 'Nur die fünf Linien' : `bis ${n} Hilfslinie${n > 1 ? 'n' : ''}` }}
-        </option>
-      </select>
+      <template v-if="filters.range.kind === 'ledger'">
+        <span class="hint">Hilfslinien über und unter der Notenzeile:</span>
+        <ChoiceChips v-model="filters.range.ledgerLines" :options="ledgerOptions" />
+      </template>
       <div v-else class="range">
-        <select v-model.number="filters.range.low">
+        <select v-model.number="filters.range.low" aria-label="Tiefste Taste">
           <option v-for="k in pianoKeys" :key="k.midi" :value="k.midi">{{ k.label }}</option>
         </select>
         <span>bis</span>
-        <select v-model.number="filters.range.high">
+        <select v-model.number="filters.range.high" aria-label="Höchste Taste">
           <option v-for="k in pianoKeys" :key="k.midi" :value="k.midi">{{ k.label }}</option>
         </select>
       </div>
-    </section>
+    </FilterSection>
 
-    <section>
-      <h3>Auswahl</h3>
-      <SegmentedControl v-model="filters.selection" :options="selectionOptions" />
-    </section>
+    <FilterSection title="Auswahl" :summary="SELECTION_LABELS[filters.selection]" :open="openSection === 'selection'" @toggle="toggle('selection')">
+      <ChoiceChips v-model="filters.selection" :options="selectionOptions" />
+      <span class="hint">
+        Problemfälle: langsamste 30 %, noch zu wenige Versuche oder kürzlich Fehler.
+        Gewichteter Zufall: langsame Aufgaben kommen häufiger, schnelle seltener.
+      </span>
+    </FilterSection>
 
-    <p class="count" :class="{ empty: taskCount === 0 }">
-      {{ taskCount === 0 ? 'Keine Aufgaben für diese Filter.' : `${taskCount} ${taskCount === 1 ? 'Aufgabe' : 'Aufgaben'}` }}
-    </p>
-
-    <section class="presets">
-      <h3>Vorlagen</h3>
-      <div class="preset-list">
+    <FilterSection
+      title="Vorlagen"
+      :summary="presets.length === 0 ? 'keine' : `${presets.length} gespeichert`"
+      :open="openSection === 'presets'"
+      @toggle="toggle('presets')"
+    >
+      <div v-if="presets.length > 0" class="preset-list">
         <span v-for="preset in presets" :key="preset.id" class="preset">
           <button type="button" @click="applyPreset(preset)">{{ preset.name }}</button>
           <button type="button" class="remove" :aria-label="`${preset.name} löschen`" @click="removePreset(preset)">×</button>
         </span>
-        <span v-if="presets.length === 0" class="hint">Noch keine Vorlagen gespeichert.</span>
       </div>
       <form class="save-preset" @submit.prevent="savePreset">
-        <input v-model="presetName" placeholder="Name, z. B. „Bass, max. 2 Vorzeichen“" />
+        <input v-model="presetName" placeholder="Aktuelle Auswahl speichern als …" />
         <button type="submit" :disabled="!presetName.trim()">Speichern</button>
       </form>
-    </section>
+    </FilterSection>
+
+    <button type="button" class="reset" @click="resetToDefaults">Auf Standard zurücksetzen</button>
   </div>
 </template>
 
 <style scoped>
 .filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1rem 2rem;
-}
-section {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  align-items: flex-start;
 }
-h3 {
-  margin: 0;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.hint {
   color: var(--muted);
+  font-size: 0.9rem;
 }
 .range {
   display: flex;
   gap: 0.5rem;
   align-items: center;
-}
-.count {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-weight: 600;
-}
-.count.empty {
-  color: var(--error);
-}
-.presets {
-  grid-column: 1 / -1;
 }
 .preset-list {
   display: flex;
@@ -230,22 +219,25 @@ h3 {
   display: inline-flex;
 }
 .preset button:first-child {
-  border-radius: 8px 0 0 8px;
+  border-radius: 999px 0 0 999px;
 }
 .preset .remove {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 999px 999px 0;
   border-left: none;
 }
 .save-preset {
   display: flex;
   gap: 0.5rem;
-  width: 100%;
-  max-width: 560px;
 }
 .save-preset input {
   flex: 1;
 }
-.hint {
-  color: var(--muted);
+.reset {
+  align-self: flex-start;
+  margin-top: 1rem;
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding-left: 0.25rem;
 }
 </style>

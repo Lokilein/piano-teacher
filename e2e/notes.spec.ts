@@ -5,9 +5,18 @@ test.beforeEach(async ({ page }) => {
   await installFakePiano(page)
 })
 
+async function openRow(page: import('@playwright/test').Page, title: string) {
+  await page.locator('.filter-section .header', { hasText: title }).click()
+}
+
 /** Restricts the "Tasten" exercise to the single task middle C. */
 async function startMiddleCOnly(page: import('@playwright/test').Page) {
   await page.goto('/#/practice/notes')
+  await openRow(page, 'Abfrageart')
+  await page.getByRole('radio', { name: 'Als Note' }).click()
+  await openRow(page, 'Schlüssel')
+  await page.getByRole('radio', { name: 'Violinschlüssel' }).click()
+  await openRow(page, 'Tonumfang')
   await page.getByRole('radio', { name: 'Tastenbereich' }).click()
   const [low, high] = await page.locator('.range select').all()
   await low.selectOption({ label: 'C4' })
@@ -62,4 +71,30 @@ test('reference view renders the scale', async ({ page }) => {
   await page.goto('/#/reference')
   await expect(page.locator('.staff svg')).toBeVisible()
   await expect(page.locator('.keyboard rect.solution')).toHaveCount(8)
+})
+
+test('shows the default selection collapsed and expands one row at a time', async ({ page }) => {
+  await page.goto('/#/practice/notes')
+  const header = (title: string) => page.locator('.filter-section .header', { hasText: title })
+  await expect(header('Tonarten')).toContainText('Bis 2 Vorzeichen')
+  await expect(header('Abfrageart')).toContainText('Note und Name')
+  await expect(header('Schlüssel')).toContainText('Violin und Bass')
+  await expect(header('Tonumfang')).toContainText('Bis 2 Hilfslinien')
+  await expect(header('Auswahl')).toContainText('Zufall')
+  await expect(page.getByRole('radio')).toHaveCount(0)
+
+  await openRow(page, 'Schlüssel')
+  await expect(page.getByRole('radio', { name: 'Bassschlüssel' })).toBeVisible()
+  await openRow(page, 'Auswahl')
+  await expect(page.getByRole('radio', { name: 'Bassschlüssel' })).toBeHidden()
+  await expect(page.getByRole('radio', { name: 'Gewichteter Zufall' })).toBeVisible()
+})
+
+test('changes are shown in the summary and can be reset', async ({ page }) => {
+  await page.goto('/#/practice/notes')
+  await openRow(page, 'Schlüssel')
+  await page.getByRole('radio', { name: 'Bassschlüssel' }).click()
+  await expect(page.locator('.filter-section .header', { hasText: 'Schlüssel' })).toContainText('Bassschlüssel')
+  await page.getByRole('button', { name: 'Auf Standard zurücksetzen' }).click()
+  await expect(page.locator('.filter-section .header', { hasText: 'Schlüssel' })).toContainText('Violin und Bass')
 })

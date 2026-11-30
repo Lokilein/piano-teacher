@@ -1,7 +1,6 @@
 # Klavier-Trainer
 
 Private Übe-App im Browser für Noten, Tonleitern, Akkorde und Intervalle am E-Piano (Web MIDI).
-Der Funktionsumfang steht in [Klavier-Trainer – Funktionsumfang.md](Klavier-Trainer%20–%20Funktionsumfang.md).
 
 ## Voraussetzungen
 
@@ -50,7 +49,6 @@ Die E2E-Tests starten den Dev-Server selbst, oder sie nutzen einen, der schon l�
 
 **Immer denselben Port verwenden.** Die gespeicherten Daten hängen an Adresse und Port.
 Für ein Update kopierst du den neuen `dist` darüber, startest den Server, öffnest die App, bestätigst „Jetzt aktualisieren“ und stoppst den Server wieder.
-Weitere Details stehen in der Spezifikation im Abschnitt „Simple HTTP Server – Einrichtung“.
 
 ## Sonstiges
 

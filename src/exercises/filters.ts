@@ -15,14 +15,6 @@ export interface ExerciseFilters {
   selection: SelectionMode
 }
 
-export const DEFAULT_FILTERS: ExerciseFilters = {
-  keys: { kind: 'maxAccidentals', max: 0 },
-  clef: 'treble',
-  range: { kind: 'ledger', ledgerLines: 1 },
-  prompt: 'staff',
-  selection: 'random',
-}
-
 export function selectedKeys(filter: KeyFilter): Key[] {
   return filter.kind === 'single' ? [parseKeyId(filter.keyId)] : keysWithMaxAccidentals(filter.max)
 }

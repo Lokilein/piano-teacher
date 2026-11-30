@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import { type Category, type ExerciseFilters, type Task, DEFAULT_FILTERS, exerciseFor } from '@/exercises'
+import { type Category, type ExerciseFilters, type Task, exerciseFor } from '@/exercises'
 import { PracticeSession, type SessionSnapshot } from '@/session'
 import { createWakeLock } from '../composables/useWakeLock'
 import { inputHub, storage } from '../services'
@@ -19,7 +19,11 @@ export const usePracticeStore = defineStore('practice', () => {
 
   async function loadFilters(category: Category): Promise<ExerciseFilters> {
     const stored = await storage.settings.get<Partial<ExerciseFilters>>(filterKey(category))
-    return { ...DEFAULT_FILTERS, ...stored }
+    return { ...defaultFilters(category), ...stored }
+  }
+
+  function defaultFilters(category: Category): ExerciseFilters {
+    return plainCopy(exerciseFor(category).defaultFilters)
   }
 
   function generateTasks(category: Category, filters: ExerciseFilters): Task[] {
@@ -61,6 +65,7 @@ export const usePracticeStore = defineStore('practice', () => {
     snapshot,
     isActive,
     loadFilters,
+    defaultFilters,
     generateTasks,
     start,
     stop,

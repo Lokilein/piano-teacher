@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILTERS, exerciseFor, notesExercise, type NoteInput } from '@/exercises'
+import { exerciseFor, notesExercise, type NoteInput } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { midiOf } from '@/theory'
 import { PracticeSession, SUCCESS_FEEDBACK_MS } from './practiceSession'
@@ -8,7 +8,13 @@ function setup() {
   let now = 1000
   const scheduled: { run: () => void; at: number }[] = []
   const recorded: AttemptRecord[] = []
-  const tasks = notesExercise.generate({ ...DEFAULT_FILTERS, keys: { kind: 'single', keyId: 'C:major' } })
+  const tasks = notesExercise.generate({
+    keys: { kind: 'single', keyId: 'C:major' },
+    clef: 'treble',
+    range: { kind: 'ledger', ledgerLines: 1 },
+    prompt: 'staff',
+    selection: 'random',
+  })
   const session = new PracticeSession({
     tasks,
     exerciseFor: (task) => exerciseFor(task.category),

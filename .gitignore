@@ -7,3 +7,8 @@ dev-dist/
 coverage/
 test-results/
 playwright-report/
+
+# Stay local only, never committed
+CLAUDE.md
+REQUIREMENTS.md
+.idea/

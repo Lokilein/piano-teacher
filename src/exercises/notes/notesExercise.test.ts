@@ -1,14 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { pitchId } from '@/theory'
-import { DEFAULT_FILTERS, type ExerciseFilters, type NoteInput } from '../index'
+import type { ExerciseFilters, NoteInput } from '../index'
 import { type NoteTask, notesExercise } from './notesExercise'
 
-const filters = (changes: Partial<ExerciseFilters>): ExerciseFilters => ({ ...DEFAULT_FILTERS, ...changes })
+// Explicit base so the tests do not change when the user-facing defaults change.
+const BASE: ExerciseFilters = {
+  keys: { kind: 'maxAccidentals', max: 0 },
+  clef: 'treble',
+  range: { kind: 'ledger', ledgerLines: 1 },
+  prompt: 'staff',
+  selection: 'random',
+}
+const filters = (changes: Partial<ExerciseFilters>): ExerciseFilters => ({ ...BASE, ...changes })
 const press = (midi: number): NoteInput => ({ type: 'on', midi, time: 0, held: new Set([midi]) })
 const release = (midi: number): NoteInput => ({ type: 'off', midi, time: 0, held: new Set() })
 const ids = (tasks: NoteTask[]) => tasks.map((t) => t.id)
 
 describe('notes exercise – generation', () => {
+  it('defaults to up to 2 accidentals, both clefs, both prompt kinds, 2 ledger lines, random', () => {
+    expect(notesExercise.defaultFilters).toEqual({
+      keys: { kind: 'maxAccidentals', max: 2 },
+      clef: 'both',
+      range: { kind: 'ledger', ledgerLines: 2 },
+      prompt: 'both',
+      selection: 'random',
+    })
+  })
+
   it('generates the white keys of the treble staff for C major without ledger lines', () => {
     const tasks = notesExercise.generate(
       filters({ keys: { kind: 'single', keyId: 'C:major' }, range: { kind: 'ledger', ledgerLines: 0 } }),
