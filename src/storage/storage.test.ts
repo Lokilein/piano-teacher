@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { type AttemptRecord, type Storage, createDexieStorage, createMemoryStorage, localDay } from './index'
+import { type AttemptRecord, type PieceRecord, type Storage, createDexieStorage, createMemoryStorage, localDay } from './index'
 
 const attempt = (taskId: string, at: number): AttemptRecord => ({
   taskId,
@@ -11,6 +11,24 @@ const attempt = (taskId: string, at: number): AttemptRecord => ({
   selection: 'random',
   at,
   day: '2026-11-30',
+})
+
+const piece = (score: number): PieceRecord => ({
+  mode: 'wait',
+  level: 1,
+  hands: 'right',
+  measures: 2,
+  keyId: 'C:major',
+  timeSignature: '4/4',
+  bpm: 80,
+  score,
+  noteAccuracy: score,
+  rhythmAccuracy: null,
+  errors: 0,
+  missed: 0,
+  repeat: false,
+  at: 1,
+  day: '2026-12-01',
 })
 
 let dbCounter = 0
@@ -50,6 +68,26 @@ describe.each(implementations)('%s storage', (_name, create) => {
     await target.importAll(backup)
     expect((await target.attempts.all()).map((a) => a.taskId)).toEqual(['note:C4:treble'])
     expect(await target.settings.get('app')).toEqual({ naming: 'english' })
+  })
+
+  it('keeps sight-reading pieces apart and includes them in the backup', async () => {
+    const source = create()
+    await source.pieces.add(piece(90))
+    await source.attempts.add(attempt('note:C4:treble', 1))
+    expect((await source.pieces.all()).map((p) => p.score)).toEqual([90])
+    const backup = JSON.parse(JSON.stringify(await source.exportAll()))
+    expect(backup.version).toBe(2)
+    const target = create()
+    await target.pieces.add(piece(10))
+    await target.importAll(backup)
+    expect((await target.pieces.all()).map((p) => p.score)).toEqual([90])
+  })
+
+  it('still imports backups from before the sight-reading pieces', async () => {
+    const target = create()
+    await target.pieces.add(piece(10))
+    await target.importAll({ format: 'klavier-trainer-backup', version: 1, exportedAt: '', attempts: [], presets: [], settings: [] })
+    expect(await target.pieces.all()).toEqual([])
   })
 
   it('rejects files that are not a backup', async () => {

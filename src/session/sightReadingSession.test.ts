@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteInput, Piece } from '@/exercises'
 import { type Pitch, TIME_SIGNATURES, parseKeyId } from '@/theory'
-import { COUNT_IN_LEAD_MS, SightReadingSession } from './sightReadingSession'
+import { COUNT_IN_LEAD_MS, type PieceOutcome, SightReadingSession } from './sightReadingSession'
 import { RESULT_INPUT_DELAY_MS } from './practiceSession'
 
 const p = (letter: Pitch['letter'], octave: number): Pitch => ({ letter, accidental: 0, octave })
@@ -32,7 +32,9 @@ function setup() {
   let time = 1000
   const pieces = [piece(), piece(p('D', 4))]
   let generated = 0
+  const recorded: PieceOutcome[] = []
   const session = new SightReadingSession({
+    record: (outcome) => recorded.push(outcome),
     generate: () => pieces[generated++ % 2],
     now: () => time,
     mode: 'wait',
@@ -45,7 +47,7 @@ function setup() {
     session.handleInput(input)
     session.handleInput({ ...input, type: 'off', time: time + 50, held: new Set() })
   }
-  return { session, press, at: () => time }
+  return { session, press, at: () => time, recorded }
 }
 
 describe('SightReadingSession (wait mode)', () => {
@@ -65,6 +67,17 @@ describe('SightReadingSession (wait mode)', () => {
     const { phase, result } = session.snapshot
     expect(phase).toBe('result')
     expect(result).toMatchObject({ noteAccuracy: 75, rhythmAccuracy: null, errors: 1, expectedNotes: 3, timeMs: 300, hasOwnAnswer: true })
+  })
+
+  it('stores every finished piece with its score, marking repeats', () => {
+    const { session, press, recorded } = setup()
+    for (const midi of [60, 64, 67]) press(midi)
+    session.repeat()
+    for (const midi of [60, 64, 67]) press(midi)
+    expect(recorded.map((r) => [r.result.score, r.repeat, r.mode])).toEqual([
+      [100, false, 'wait'],
+      [100, true, 'wait'],
+    ])
   })
 
   it('records the playing for "Meine Aufnahme"', () => {
@@ -139,7 +152,7 @@ describe('SightReadingSession (play-through mode)', () => {
     advance(start + 5000)
     const result = session.snapshot.result!
     expect(session.snapshot.phase).toBe('result')
-    expect(result).toMatchObject({ noteAccuracy: 50, rhythmAccuracy: 100, errors: 1, missed: 1, expectedNotes: 3 })
+    expect(result).toMatchObject({ score: 75, noteAccuracy: 50, rhythmAccuracy: 100, errors: 1, missed: 1, expectedNotes: 3 })
     session.repeat()
     expect(session.snapshot.phase).toBe('reading')
     expect(session.snapshot.result).toBeNull()

@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { type PieceSettings, LEVELS, generatePiece, piecePerformance } from '@/exercises'
-import { SightReadingSession, type SightReadingMode, type SightReadingSnapshot, atLoudness } from '@/session'
-import { TICKS_PER_QUARTER, tickMs } from '@/theory'
+import { type PieceSettings, LEVELS, generatePiece, matchingLevel, piecePerformance } from '@/exercises'
+import { type PieceOutcome, SightReadingSession, type SightReadingMode, type SightReadingSnapshot, atLoudness } from '@/session'
+import { type PieceRecord, localDay } from '@/storage'
+import { TICKS_PER_QUARTER, keyId, tickMs, timeSignatureId } from '@/theory'
 import { createWakeLock } from '../composables/useWakeLock'
 import { inputHub, metronome, sound, storage } from '../services'
 import { plainCopy } from '../plainCopy'
@@ -60,6 +61,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
       now: () => performance.now(),
       mode: settings.mode,
       bpm: settings.bpm,
+      record: (outcome) => void storage.pieces.add(pieceRecord(outcome)),
       schedule: (callback, ms) => {
         const handle = setTimeout(callback, Math.max(0, ms))
         return () => clearTimeout(handle)
@@ -77,6 +79,31 @@ export const useSightReadingStore = defineStore('sightReading', () => {
       () => current.dispose(),
     ]
     void wakeLock.enable()
+  }
+
+  function pieceRecord({ mode, piece, bpm, result, repeat }: PieceOutcome): PieceRecord {
+    const now = new Date()
+    return {
+      mode,
+      level: matchingLevel(options)?.number ?? null,
+      hands: options.hands,
+      measures: piece.measures,
+      keyId: keyId(piece.key),
+      timeSignature: timeSignatureId(piece.time),
+      bpm,
+      score: result.score,
+      noteAccuracy: result.noteAccuracy,
+      rhythmAccuracy: result.rhythmAccuracy,
+      errors: result.errors,
+      missed: result.missed,
+      repeat,
+      at: now.getTime(),
+      day: localDay(now),
+    }
+  }
+
+  function loadHistory(): Promise<PieceRecord[]> {
+    return storage.pieces.all()
   }
 
   function onSnapshot(s: SightReadingSnapshot, previous: SightReadingSnapshot | null) {
@@ -134,6 +161,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
     isActive,
     playing,
     loadSettings,
+    loadHistory,
     start,
     stop,
     play,

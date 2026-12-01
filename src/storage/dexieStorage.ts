@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AttemptRecord, BackupData, PresetRecord, Storage } from './types'
+import type { AttemptRecord, BackupData, PieceRecord, PresetRecord, Storage } from './types'
 import { validateBackup } from './backup'
 
 interface SettingRow {
@@ -13,6 +13,7 @@ interface SettingRow {
  */
 class TrainerDatabase extends Dexie {
   attempts!: EntityTable<AttemptRecord, 'id'>
+  pieces!: EntityTable<PieceRecord, 'id'>
   presets!: EntityTable<PresetRecord, 'id'>
   settings!: EntityTable<SettingRow, 'key'>
 
@@ -23,6 +24,8 @@ class TrainerDatabase extends Dexie {
       presets: '++id, category',
       settings: 'key',
     })
+    // Only a new table: existing data stays as it is, no upgrade function needed.
+    this.version(2).stores({ pieces: '++id, day, mode' })
   }
 }
 
@@ -33,6 +36,10 @@ export function createDexieStorage(name = 'klavier-trainer'): Storage {
       add: (attempt) => db.attempts.add(attempt) as Promise<number>,
       byCategory: (category) => db.attempts.where('category').equals(category).sortBy('at'),
       all: () => db.attempts.orderBy('id').toArray(),
+    },
+    pieces: {
+      add: (piece) => db.pieces.add(piece) as Promise<number>,
+      all: () => db.pieces.orderBy('id').toArray(),
     },
     presets: {
       list: (category) => db.presets.where('category').equals(category).sortBy('name'),
@@ -48,18 +55,20 @@ export function createDexieStorage(name = 'klavier-trainer'): Storage {
     async exportAll(): Promise<BackupData> {
       return {
         format: 'klavier-trainer-backup',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         attempts: await db.attempts.toArray(),
+        pieces: await db.pieces.toArray(),
         presets: await db.presets.toArray(),
         settings: await db.settings.toArray(),
       }
     },
     async importAll(data) {
       validateBackup(data)
-      await db.transaction('rw', db.attempts, db.presets, db.settings, async () => {
-        await Promise.all([db.attempts.clear(), db.presets.clear(), db.settings.clear()])
+      await db.transaction('rw', [db.attempts, db.pieces, db.presets, db.settings], async () => {
+        await Promise.all([db.attempts.clear(), db.pieces.clear(), db.presets.clear(), db.settings.clear()])
         await db.attempts.bulkAdd(data.attempts)
+        await db.pieces.bulkAdd(data.pieces ?? [])
         await db.presets.bulkAdd(data.presets)
         await db.settings.bulkAdd(data.settings)
       })

@@ -7,6 +7,8 @@ import MultiChips from '../components/MultiChips.vue'
 import PianoKeyboard from '../components/PianoKeyboard.vue'
 import PieceDisplay from '../components/PieceDisplay.vue'
 import PianoRoll from '../components/PianoRoll.vue'
+import ScoreHistory from '../components/ScoreHistory.vue'
+import type { PieceRecord } from '@/storage'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import { pieceMarks } from '../notation/pieceMarks'
 import { formatSeconds } from '../format'
@@ -20,9 +22,19 @@ const midi = useMidiStore()
 const { settings: appSettings } = useSettingsStore()
 const settings = ref<SightReadingSettings | null>(null)
 
+const history = ref<PieceRecord[]>([])
+
 onMounted(async () => {
   settings.value = await store.loadSettings()
+  history.value = await store.loadHistory()
 })
+// Back on the setup page the history includes the pieces just played.
+watch(
+  () => store.isActive,
+  async (active) => {
+    if (!active) history.value = await store.loadHistory()
+  },
+)
 onBeforeUnmount(() => store.stop())
 
 const level = computed(() => (settings.value ? matchingLevel(settings.value) : null))
@@ -145,6 +157,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </div>
       <div class="setup-start">
         <button class="start-button" @click="start">Start</button>
+        <ScoreHistory :key="settings.mode" :records="history" :initial-mode="settings.mode" />
       </div>
     </div>
 
@@ -174,6 +187,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
       <div v-if="result" class="result">
         <div class="scores">
+          <div class="score total">
+            <span class="value">{{ result.score }}</span><span class="label">Score{{ snapshot.repeat ? ' (Wiederholung)' : '' }}</span>
+          </div>
           <div class="score"><span class="value">{{ result.noteAccuracy }} %</span><span class="label">Töne getroffen</span></div>
           <div v-if="playThrough" class="score">
             <span class="value">{{ result.rhythmAccuracy === null ? '–' : `${result.rhythmAccuracy} %` }}</span><span class="label">im Takt</span>
@@ -286,10 +302,16 @@ h3 {
 }
 .setup-start {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* "safe": a long history scrolls instead of being cut off at the top. */
+  justify-content: safe center;
+  gap: 2rem;
+  overflow-y: auto;
+  padding: 1rem 0;
 }
 .start-button {
+  flex-shrink: 0;
   width: clamp(160px, 26vmin, 240px);
   height: clamp(160px, 26vmin, 240px);
   border-radius: 50%;
@@ -347,6 +369,14 @@ h3 {
 .score .value {
   font-size: 1.6rem;
   font-weight: 700;
+}
+.score.total .value {
+  font-size: 2.2rem;
+  color: var(--accent);
+}
+.score.total {
+  padding-right: 1.5rem;
+  border-right: 1px solid var(--border);
 }
 .score .label,
 .legend {

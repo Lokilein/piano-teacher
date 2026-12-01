@@ -68,7 +68,7 @@ async function startPlayThrough(page: Page) {
   await page.getByRole('button', { name: /Ein Ton: Viertel und Pausen/ }).click()
   await page.getByRole('radio', { name: 'Rechte Hand' }).click()
   await page.getByRole('radio', { name: '1', exact: true }).click()
-  await page.getByRole('radio', { name: 'Durchspielen' }).click()
+  await page.getByRole('radiogroup', { name: 'Modus', exact: true }).getByRole('radio', { name: 'Durchspielen' }).click()
   await page.locator('#bpm').fill('160')
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.locator('.piece svg')).toBeVisible()
@@ -97,4 +97,20 @@ test('play-through: the same piece can be repeated as often as wanted', async ({
     await expect(page.getByRole('button', { name: '▶ Vorzählen' })).toBeVisible()
   }
   expect(await drawing()).toBe(firstPiece)
+})
+
+test('a finished piece shows its score and appears in the history', async ({ page }) => {
+  await startLevelOne(page)
+  await playUntilDone(page)
+  await expect(page.locator('.score.total')).toContainText('100')
+  await page.locator('.result').getByRole('button', { name: 'Nochmal' }).click()
+  await playUntilDone(page)
+  await expect(page.locator('.score.total')).toContainText('Wiederholung')
+  await page.getByRole('button', { name: 'Beenden' }).click()
+  const rows = page.locator('.history tbody tr')
+  // Repeats are left out unless asked for.
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Stufe 1')
+  await page.getByLabel('Wiederholungen mitzählen').check()
+  await expect(rows).toHaveCount(2)
 })

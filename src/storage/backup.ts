@@ -6,7 +6,8 @@ export function validateBackup(data: unknown): asserts data is BackupData {
   if (
     !candidate ||
     candidate.format !== 'klavier-trainer-backup' ||
-    candidate.version !== 1 ||
+    (candidate.version !== 1 && candidate.version !== 2) ||
+    (candidate.pieces !== undefined && !Array.isArray(candidate.pieces)) ||
     !Array.isArray(candidate.attempts) ||
     !Array.isArray(candidate.presets) ||
     !Array.isArray(candidate.settings)

@@ -12,6 +12,7 @@ import {
 import { TICKS_PER_QUARTER, type TimedNote, measureTicks, tickMs } from '@/theory'
 import { AnswerRecording } from './answerRecording'
 import { RESULT_INPUT_DELAY_MS } from './practiceSession'
+import { pieceScore } from './sightReadingScores'
 
 /**
  * "wait": moves on only with the right keys.
@@ -26,6 +27,8 @@ export type SightReadingMode = 'wait' | 'playThrough'
 export type SightReadingPhase = 'reading' | 'countIn' | 'playing' | 'result'
 
 export interface SightReadingResult {
+  /** 0–100: notes ("Warten") or notes and rhythm ("Durchspielen") in one number. */
+  score: number
   /** 0–100. */
   noteAccuracy: number
   /** 0–100; only in "playThrough", and only if something was hit. */
@@ -64,6 +67,19 @@ export interface SightReadingSnapshot {
   result: SightReadingResult | null
   /** Counts the pieces and repetitions of this session, so the UI notices a new one. */
   pieceNumber: number
+  /** Played again with "Nochmal" – no longer at first sight. */
+  repeat: boolean
+}
+
+/** What is stored when a piece is finished. */
+export interface PieceOutcome {
+  mode: SightReadingMode
+  piece: Piece
+  bpm: number
+  result: SightReadingResult
+  repeat: boolean
+  /** performance.now() base. */
+  time: number
 }
 
 export interface SightReadingDependencies {
@@ -74,6 +90,8 @@ export interface SightReadingDependencies {
   bpm: number
   /** Runs a callback later; returns a function that cancels it. */
   schedule: (callback: () => void, ms: number) => () => void
+  /** Stores a finished piece. */
+  record?: (outcome: PieceOutcome) => void
 }
 
 /** Room for the metronome to be set up before its first click. */
@@ -101,7 +119,7 @@ export class SightReadingSession {
   private timers: (() => void)[] = []
 
   constructor(private readonly deps: SightReadingDependencies) {
-    this.show(deps.generate(), 1)
+    this.show(deps.generate(), 1, false)
   }
 
   get snapshot(): SightReadingSnapshot {
@@ -138,12 +156,12 @@ export class SightReadingSession {
 
   /** A new piece ("Weiter"). */
   next(): void {
-    this.show(this.deps.generate(), this.state.pieceNumber + 1)
+    this.show(this.deps.generate(), this.state.pieceNumber + 1, false)
   }
 
   /** The same piece once more – as often as wanted. */
   repeat(): void {
-    this.show(this.state.piece, this.state.pieceNumber + 1)
+    this.show(this.state.piece, this.state.pieceNumber + 1, true)
   }
 
   /** Cancels pending timers; the session is not used any more. */
@@ -201,7 +219,7 @@ export class SightReadingSession {
     this.update({ phase: 'countIn', countInAt, startAt })
   }
 
-  private show(piece: Piece, pieceNumber: number): void {
+  private show(piece: Piece, pieceNumber: number, repeat: boolean): void {
     this.cancelTimers()
     const steps = pieceSteps(piece)
     this.evaluator = new WaitEvaluator(steps)
@@ -222,6 +240,7 @@ export class SightReadingSession {
       startAt: null,
       result: null,
       pieceNumber,
+      repeat,
     }
     this.emit()
   }
@@ -229,8 +248,9 @@ export class SightReadingSession {
   private finishWait(time: number): void {
     const expectedNotes = this.expectedNotes()
     const errors = this.evaluator.totalErrors
+    const accuracy = noteAccuracy(expectedNotes, errors)
     this.resultShownAt = time
-    this.update({
+    this.complete(time, {
       phase: 'result',
       current: this.state.steps.length,
       struck: [],
@@ -238,7 +258,8 @@ export class SightReadingSession {
       errors,
       showingError: false,
       result: {
-        noteAccuracy: noteAccuracy(expectedNotes, errors),
+        score: pieceScore({ noteAccuracy: accuracy, rhythmAccuracy: null }, 'wait'),
+        noteAccuracy: accuracy,
         rhythmAccuracy: null,
         errors,
         missed: 0,
@@ -256,10 +277,11 @@ export class SightReadingSession {
     this.recording.finish(now)
     const rating = ratePerformance(this.state.piece, this.state.bpm, this.played)
     this.resultShownAt = now
-    this.update({
+    this.complete(now, {
       phase: 'result',
       errors: rating.extra,
       result: {
+        score: pieceScore(rating, 'playThrough'),
         noteAccuracy: rating.noteAccuracy,
         rhythmAccuracy: rating.rhythmAccuracy,
         errors: rating.extra,
@@ -270,6 +292,12 @@ export class SightReadingSession {
         rating,
       },
     })
+  }
+
+  private complete(time: number, changes: Partial<SightReadingSnapshot> & { result: SightReadingResult }): void {
+    this.update(changes)
+    const { piece, bpm, repeat, mode } = this.state
+    this.deps.record?.({ mode, piece, bpm, result: changes.result, repeat, time })
   }
 
   private expectedNotes(): number {
