@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { backupFileName, requestPersistentStorage } from '@/storage'
+import MidiMonitor from '../components/MidiMonitor.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import { sound, storage } from '../services'
 import { performChord } from '@/theory'
@@ -160,6 +161,18 @@ const statusText = computed(() => {
       </div>
       <p v-if="backupMessage">{{ backupMessage }}</p>
     </section>
+
+    <section class="debug">
+      <h2>Debug</h2>
+      <details>
+        <summary>MIDI-Monitor</summary>
+        <p class="note">
+          Zeigt alles, was über MIDI ankommt, auch Nachrichten, die die App sonst ignoriert, und wann ein Anschluss
+          verschwindet oder wiederkommt. Mit „Als Text kopieren“ lässt sich das Protokoll weitergeben.
+        </p>
+        <MidiMonitor />
+      </details>
+    </section>
   </div>
 </template>
 
@@ -168,6 +181,16 @@ const statusText = computed(() => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
   gap: 1.5rem 3rem;
+}
+section.debug {
+  grid-column: 1 / -1;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 section {
   display: flex;

@@ -68,6 +68,7 @@ Keys played on the piano are never echoed. If a piano sends the app's notes back
 
 - `npm run icons` regenerates the PWA icons from `public/favicon.svg`.
 - JSON backup export and import are in the app under "Einstellungen → Daten".
+- "Einstellungen → Debug → MIDI-Monitor" lists every incoming MIDI message (also those the app ignores, e.g. clock, controllers, SysEx), measures the tempo of an incoming MIDI clock and logs ports appearing or disappearing. The log can be copied as text.
 
 ## License
 

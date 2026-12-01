@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { type MidiDevice, type MidiStatus, WebMidiConnection } from '@/midi'
+import { type MidiDevice, type MidiStatus, type PortListener, type RawMidiListener, WebMidiConnection } from '@/midi'
 import { inputHub, sound } from '../services'
 import { useSettingsStore } from './settings'
 
@@ -49,5 +49,18 @@ export const useMidiStore = defineStore('midi', () => {
     inputHub.push({ type: 'off', midi, time: performance.now(), source: 'screen' })
   }
 
-  return { status, devices, held, soundOnPiano, start, selectDevice, pressVirtual, releaseVirtual }
+  return {
+    status,
+    devices,
+    held,
+    soundOnPiano,
+    start,
+    selectDevice,
+    pressVirtual,
+    releaseVirtual,
+    /** For the MIDI monitor under "Debug". */
+    addRawListener: (listener: RawMidiListener) => connection.addRawListener(listener),
+    addPortListener: (listener: PortListener) => connection.addPortListener(listener),
+    ports: () => connection.ports(),
+  }
 })

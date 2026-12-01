@@ -2,7 +2,7 @@
 const ACCENT_HZ = 1600
 const BEAT_HZ = 1000
 const CLICK_SECONDS = 0.04
-/** At full volume; a click is short, so it may be loud without being annoying. */
+/** Loud, as the tablet's media volume sets the level; a click is short enough not to annoy. */
 const ACCENT_GAIN = 1
 const BEAT_GAIN = 0.6
 
@@ -13,8 +13,6 @@ export interface MetronomeRun {
   beatsPerMeasure: number
   /** Number of clicks: the count-in, plus the piece if the metronome keeps going. */
   beats: number
-  /** 0–1. */
-  volume: number
 }
 
 /**
@@ -53,8 +51,7 @@ export class Metronome {
       oscillator.type = 'square'
       oscillator.frequency.value = accent ? ACCENT_HZ : BEAT_HZ
       const gain = context.createGain()
-      const volume = Math.min(1, Math.max(0.001, run.volume))
-      gain.gain.setValueAtTime((accent ? ACCENT_GAIN : BEAT_GAIN) * volume, at)
+      gain.gain.setValueAtTime(accent ? ACCENT_GAIN : BEAT_GAIN, at)
       gain.gain.exponentialRampToValueAtTime(0.001, at + CLICK_SECONDS)
       oscillator.connect(gain).connect(context.destination)
       oscillator.start(at)

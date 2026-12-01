@@ -1,6 +1,7 @@
 import { parseMidiMessage } from './midiMessage'
 import { EchoGuard, MidiNoteOutput } from './midiOutput'
 import type { NoteInputHub } from './noteInputHub'
+import type { PortListener, RawMidiListener } from './midiMonitor'
 
 export interface MidiDevice {
   id: string
@@ -13,6 +14,15 @@ export type MidiStatus =
   | { state: 'denied'; message: string }
   | { state: 'noDevice' }
   | { state: 'connected'; device: MidiDevice }
+
+/** A MIDI port as the monitor lists it. */
+export interface PortInfo {
+  name: string
+  type: 'input' | 'output'
+  manufacturer: string
+  state: string
+  connection: string
+}
 
 export interface MidiConnectionEvents {
   onStatusChange(status: MidiStatus, devices: MidiDevice[]): void
@@ -30,6 +40,10 @@ export class WebMidiConnection {
   private activeOutput: MIDIOutput | null = null
   private preferredId: string | null = null
   private readonly echoGuard = new EchoGuard()
+  private readonly rawListeners = new Set<RawMidiListener>()
+  private readonly portListeners = new Set<PortListener>()
+  /** Inputs the monitor listens to – all of them, not only the active one. */
+  private readonly monitored = new Map<MIDIInput, (event: Event) => void>()
 
   constructor(
     private readonly hub: NoteInputHub,
@@ -52,7 +66,11 @@ export class WebMidiConnection {
       this.events.onStatusChange({ state: 'denied', message: String(error) }, [])
       return
     }
-    this.access.onstatechange = () => this.attach()
+    this.access.onstatechange = (event) => {
+      const port = (event as MIDIConnectionEvent).port
+      if (port) this.emitPort(port)
+      this.attach()
+    }
     this.attach()
   }
 
@@ -61,12 +79,68 @@ export class WebMidiConnection {
     this.attach()
   }
 
+  /** Every message from every input, before any filtering – for the MIDI monitor. */
+  addRawListener(listener: RawMidiListener): () => void {
+    this.rawListeners.add(listener)
+    this.updateMonitoring()
+    return () => {
+      this.rawListeners.delete(listener)
+      this.updateMonitoring()
+    }
+  }
+
+  /** Ports appearing, disappearing, opening or closing. */
+  addPortListener(listener: PortListener): () => void {
+    this.portListeners.add(listener)
+    return () => this.portListeners.delete(listener)
+  }
+
+  /** All ports the browser knows, also disconnected ones. */
+  ports(): PortInfo[] {
+    if (!this.access) return []
+    const all: MIDIPort[] = [...this.access.inputs.values(), ...(this.access.outputs?.values() ?? [])]
+    return all.map((p) => ({
+      name: p.name ?? '?',
+      type: p.type,
+      manufacturer: p.manufacturer ?? '',
+      state: p.state,
+      connection: p.connection,
+    }))
+  }
+
+  private emitPort(port: MIDIPort): void {
+    const event = { name: port.name ?? '?', type: port.type, state: port.state, connection: port.connection, time: performance.now() }
+    for (const listener of this.portListeners) listener(event)
+  }
+
+  private updateMonitoring(): void {
+    const wanted = this.rawListeners.size > 0 ? this.devices() : []
+    for (const [input, handler] of this.monitored) {
+      if (!wanted.includes(input)) {
+        input.removeEventListener('midimessage', handler)
+        this.monitored.delete(input)
+      }
+    }
+    for (const input of wanted) {
+      if (this.monitored.has(input)) continue
+      const handler = (event: Event) => {
+        const message = event as MIDIMessageEvent
+        if (!message.data) return
+        const raw = { port: input.name ?? '?', bytes: [...message.data], time: message.timeStamp }
+        for (const listener of this.rawListeners) listener(raw)
+      }
+      input.addEventListener('midimessage', handler)
+      this.monitored.set(input, handler)
+    }
+  }
+
   private devices(): MIDIInput[] {
     return this.access ? [...this.access.inputs.values()].filter((i) => i.state === 'connected') : []
   }
 
   /** Picks the preferred device if present, otherwise the first one. */
   private attach(): void {
+    this.updateMonitoring()
     const inputs = this.devices()
     const target = inputs.find((i) => i.id === this.preferredId) ?? inputs[0] ?? null
     if (target !== this.activeInput) {

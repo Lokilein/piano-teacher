@@ -13,7 +13,6 @@ import SegmentedControl from '../components/SegmentedControl.vue'
 import { pieceMarks } from '../notation/pieceMarks'
 import { formatSeconds } from '../format'
 import { HANDS_LABELS, RANGE_LABELS, RHYTHM_LABELS, TEXTURE_LABELS } from '../sightReadingText'
-import { metronome } from '../services'
 import { useMidiStore } from '../stores/midi'
 import { useSettingsStore } from '../stores/settings'
 import { type SightReadingSettings, useSightReadingStore } from '../stores/sightReading'
@@ -94,15 +93,6 @@ const countText = computed(() => {
   return measure <= s.piece.measures ? `Takt ${measure}` : 'Letzter Ton …'
 })
 
-/** Two measures of 4/4 at the chosen tempo and loudness, to set the volume before playing. */
-function testMetronome() {
-  if (!settings.value) return
-  metronome.unlock()
-  const beatMs = tickMs(settings.value.bpm) * TICKS_PER_QUARTER
-  metronome.start({ firstBeatAt: performance.now() + 100, beatMs, beatsPerMeasure: 4, beats: 8, volume: settings.value.metronomeVolume / 100 })
-}
-onBeforeUnmount(() => metronome.stop())
-
 function start() {
   if (settings.value) void store.start(settings.value)
 }
@@ -162,12 +152,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <template v-if="settings.mode === 'playThrough'">
             <label for="metronome">Metronom</label>
             <span class="tempo"><input id="metronome" v-model="settings.metronome" type="checkbox" /> auch während des Stücks, nicht nur zum Vorzählen</span>
-            <label for="metronome-volume">Metronom-Lautstärke</label>
-            <span class="tempo">
-              <input id="metronome-volume" v-model.number="settings.metronomeVolume" type="range" min="10" max="100" step="5" />
-              {{ settings.metronomeVolume }} %
-              <button type="button" @click="testMetronome">▶ Probe</button>
-            </span>
           </template>
         </div>
       </div>
