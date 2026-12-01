@@ -14,8 +14,8 @@ import {
 import type { Hand, Piece, PieceEvent } from '@/exercises'
 import { type Key, type Pitch, measureTicks, pitchClassId, timeSignatureId } from '@/theory'
 
-/** How a note of the piece is shown while playing: done, to be played now, or played wrong. */
-export type EventMark = 'done' | 'current' | 'error'
+/** How a note of the piece is shown: done, to be played now, played wrong, or hit but off the beat. */
+export type EventMark = 'done' | 'current' | 'error' | 'off'
 
 export const eventKey = (hand: Hand, index: number) => `${hand}:${index}`
 
@@ -29,6 +29,7 @@ const MARK_COLORS: Record<EventMark, string> = {
   done: '#2e8b57',
   current: '#2f6db3',
   error: '#c0392b',
+  off: '#d68910',
 }
 
 const ACCIDENTAL_CODES: Record<number, string> = { [-2]: 'bb', [-1]: 'b', 0: '', 1: '#', 2: '##' }

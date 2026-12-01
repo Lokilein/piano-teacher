@@ -1,15 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { type PieceSettings, LEVELS, generatePiece, piecePerformance } from '@/exercises'
-import { SightReadingSession, type SightReadingSnapshot, atLoudness } from '@/session'
+import { SightReadingSession, type SightReadingMode, type SightReadingSnapshot, atLoudness } from '@/session'
+import { TICKS_PER_QUARTER, tickMs } from '@/theory'
 import { createWakeLock } from '../composables/useWakeLock'
-import { inputHub, sound, storage } from '../services'
+import { inputHub, metronome, sound, storage } from '../services'
 import { plainCopy } from '../plainCopy'
 import { useSettingsStore } from './settings'
 
 export interface SightReadingSettings extends PieceSettings {
-  /** Tempo of the model solution, in quarter notes per minute. */
+  mode: SightReadingMode
+  /** Quarter notes per minute: metronome, rhythm rating and model solution. */
   bpm: number
+  /** "Durchspielen": the metronome keeps clicking after the count-in. */
+  metronome: boolean
 }
 
 export const DEFAULT_SIGHT_READING: SightReadingSettings = {
@@ -17,7 +21,9 @@ export const DEFAULT_SIGHT_READING: SightReadingSettings = {
   timeSignatures: ['4/4'],
   hands: 'right',
   ...LEVELS[0].settings,
+  mode: 'wait',
   bpm: 80,
+  metronome: true,
 }
 
 const SETTINGS_KEY = 'sightReading'
@@ -35,7 +41,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
   let session: SightReadingSession | null = null
   let cleanup: (() => void)[] = []
   let playbackId = 0
-  let bpm = DEFAULT_SIGHT_READING.bpm
+  let options = DEFAULT_SIGHT_READING
   const wakeLock = createWakeLock()
 
   async function loadSettings(): Promise<SightReadingSettings> {
@@ -46,21 +52,47 @@ export const useSightReadingStore = defineStore('sightReading', () => {
   async function start(settings: SightReadingSettings) {
     stop()
     await storage.settings.put(SETTINGS_KEY, plainCopy(settings))
-    const pieceSettings = plainCopy(settings)
-    bpm = settings.bpm
-    const current = new SightReadingSession({ generate: () => generatePiece(pieceSettings, Math.random), now: () => performance.now() })
+    options = plainCopy(settings)
+    // Called from the start button: a tap allows the metronome to sound later on.
+    metronome.unlock()
+    const current = new SightReadingSession({
+      generate: () => generatePiece(options, Math.random),
+      now: () => performance.now(),
+      mode: settings.mode,
+      bpm: settings.bpm,
+      schedule: (callback, ms) => {
+        const handle = setTimeout(callback, Math.max(0, ms))
+        return () => clearTimeout(handle)
+      },
+    })
     session = current
     let previous: SightReadingSnapshot | null = null
     cleanup = [
       current.subscribe((s) => {
         snapshot.value = s
-        if (s.phase === 'result' && previous?.phase !== 'result' && useSettingsStore().settings.autoPlaySolution) void play('both')
-        if (s.phase !== 'result' && previous?.phase === 'result') stopSound()
+        onSnapshot(s, previous)
         previous = s
       }),
       inputHub.subscribe((event) => current.handleInput(event)),
+      () => current.dispose(),
     ]
     void wakeLock.enable()
+  }
+
+  function onSnapshot(s: SightReadingSnapshot, previous: SightReadingSnapshot | null) {
+    const changed = s.phase !== previous?.phase || s.pieceNumber !== previous?.pieceNumber
+    if (!changed) return
+    if (s.phase === 'countIn') startMetronome(s)
+    else if (s.phase !== 'playing') metronome.stop()
+    if (s.phase === 'result' && useSettingsStore().settings.autoPlaySolution) void play('both')
+    if (s.phase !== 'result' && previous?.phase === 'result') stopSound()
+  }
+
+  /** One measure count-in; with the metronome on, it keeps the beat to the end of the piece. */
+  function startMetronome(s: SightReadingSnapshot) {
+    const beats = s.piece.time.beats
+    const pieceBeats = options.metronome ? s.piece.measures * beats : 0
+    metronome.start({ firstBeatAt: s.countInAt!, beatMs: tickMs(s.bpm) * TICKS_PER_QUARTER, beatsPerMeasure: beats, beats: beats + pieceBeats })
   }
 
   /** My own playing first, as it is still in my ear, then the model solution to compare. */
@@ -72,7 +104,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
     if (!current || !piece) return
     const answer = current.answerPerformance()
     const playAnswer = () => sound.play(atLoudness(answer, useSettingsStore().settings.answerVolume / 100), 1)
-    const playSolution = () => sound.play(piecePerformance(piece, bpm))
+    const playSolution = () => sound.play(piecePerformance(piece, options.bpm))
     if (which === 'answer') return playAnswer()
     if (which === 'solution' || answer.length === 0) return playSolution()
     await playAnswer()
@@ -89,6 +121,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
 
   function stop() {
     stopSound()
+    metronome.stop()
     cleanup.forEach((fn) => fn())
     cleanup = []
     session = null
@@ -105,6 +138,10 @@ export const useSightReadingStore = defineStore('sightReading', () => {
     stop,
     play,
     stopSound,
+    begin: () => {
+      metronome.unlock()
+      session?.begin()
+    },
     next: () => session?.next(),
     repeat: () => session?.repeat(),
   }

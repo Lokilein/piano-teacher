@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { HANDS, LEVELS, NOTE_RANGES, RHYTHM_LEVELS, TEXTURES, type Level, matchingLevel } from '@/exercises'
-import { TIME_SIGNATURES, timeSignatureId } from '@/theory'
+import { TICKS_PER_QUARTER, TIME_SIGNATURES, tickMs, timeSignatureId } from '@/theory'
 import ChoiceChips from '../components/ChoiceChips.vue'
 import MultiChips from '../components/MultiChips.vue'
 import PianoKeyboard from '../components/PianoKeyboard.vue'
 import PieceDisplay from '../components/PieceDisplay.vue'
+import PianoRoll from '../components/PianoRoll.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import { pieceMarks } from '../notation/pieceMarks'
 import { formatSeconds } from '../format'
@@ -41,11 +42,44 @@ const options = {
     { value: 'major' as const, label: 'Dur' },
     { value: 'minor' as const, label: 'Moll' },
   ],
+  mode: [
+    { value: 'wait' as const, label: 'Warten' },
+    { value: 'playThrough' as const, label: 'Durchspielen' },
+  ],
 }
 
 const snapshot = computed(() => store.snapshot)
-const marks = computed(() => (snapshot.value ? pieceMarks(snapshot.value) : {}))
 const result = computed(() => snapshot.value?.result ?? null)
+const playThrough = computed(() => snapshot.value?.mode === 'playThrough')
+const beatMs = computed(() => (snapshot.value ? tickMs(snapshot.value.bpm) * TICKS_PER_QUARTER : 0))
+
+/** The clock for the cursor and the count-in; it only runs while playing through. */
+const now = ref(performance.now())
+let frame = 0
+function tick() {
+  now.value = performance.now()
+  frame = requestAnimationFrame(tick)
+}
+watch(
+  () => snapshot.value?.phase,
+  (phase) => {
+    cancelAnimationFrame(frame)
+    if (playThrough.value && (phase === 'countIn' || phase === 'playing')) tick()
+  },
+)
+onUnmounted(() => cancelAnimationFrame(frame))
+
+const marks = computed(() => (snapshot.value ? pieceMarks(snapshot.value, now.value) : {}))
+
+/** "1 2 3 4" of the count-in, then the measure being played. */
+const countText = computed(() => {
+  const s = snapshot.value
+  if (!s || s.countInAt === null || s.startAt === null) return ''
+  if (now.value < s.countInAt) return 'Gleich geht es los …'
+  if (now.value < s.startAt) return `Vorzähler: ${Math.floor((now.value - s.countInAt) / beatMs.value) + 1}`
+  const measure = Math.floor((now.value - s.startAt) / (beatMs.value * s.piece.time.beats)) + 1
+  return measure <= s.piece.measures ? `Takt ${measure}` : 'Letzter Ton …'
+})
 
 function start() {
   if (settings.value) void store.start(settings.value)
@@ -69,7 +103,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <h2>Vom Blatt spielen</h2>
         <p class="intro">
           Jedes Mal ein neues, kurzes Stück – zufällig, aber nach den Regeln der Harmonielehre. Im Modus „Warten“ geht
-          es erst mit der richtigen Taste weiter.
+          es erst mit der richtigen Taste weiter; beim „Durchspielen“ zählt das Metronom vor, und jeder Anschlag zählt.
         </p>
 
         <h3>Stufe</h3>
@@ -99,8 +133,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <MultiChips v-model="settings.accidentals" :options="options.accidentals" aria-label="Vorzeichen" />
           <label>Tongeschlecht</label>
           <MultiChips v-model="settings.modes" :options="options.modes" aria-label="Tongeschlecht" />
-          <label for="bpm">Tempo der Musterlösung</label>
+          <label>Modus</label>
+          <SegmentedControl v-model="settings.mode" :options="options.mode" aria-label="Modus" />
+          <label for="bpm">Tempo</label>
           <span class="tempo"><input id="bpm" v-model.number="settings.bpm" type="range" min="40" max="160" step="5" /> {{ settings.bpm }} Viertel/min</span>
+          <template v-if="settings.mode === 'playThrough'">
+            <label for="metronome">Metronom</label>
+            <span class="tempo"><input id="metronome" v-model="settings.metronome" type="checkbox" /> auch während des Stücks, nicht nur zum Vorzählen</span>
+          </template>
         </div>
       </div>
       <div class="setup-start">
@@ -112,7 +152,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="toolbar">
         <span class="stat">Stück: <strong>{{ snapshot.pieceNumber }}</strong></span>
         <span class="stat">Fehler: <strong>{{ snapshot.errors }}</strong></span>
-        <span v-if="snapshot.phase === 'reading'" class="hint">Los geht's mit der ersten Taste.</span>
+        <span v-if="snapshot.phase === 'reading' && !playThrough" class="hint">Los geht's mit der ersten Taste.</span>
+        <template v-if="playThrough">
+          <button v-if="snapshot.phase === 'reading'" class="primary" @click="store.begin()">▶ Vorzählen</button>
+          <span v-if="snapshot.phase === 'reading'" class="hint">oder beliebige Taste am Piano – sie zählt nicht mit.</span>
+          <span v-else-if="snapshot.phase !== 'result'" class="count">{{ countText }}</span>
+        </template>
         <span class="spacer" />
         <button @click="store.repeat()">Nochmal</button>
         <button @click="store.next()">Neues Stück</button>
@@ -123,13 +168,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <PieceDisplay :piece="snapshot.piece" :marks="marks" />
       </div>
 
+      <div v-if="result?.rating" class="comparison">
+        <PianoRoll :rating="result.rating" :beat-ms="beatMs" :beats-per-measure="snapshot.piece.time.beats" :measures="snapshot.piece.measures" />
+      </div>
+
       <div v-if="result" class="result">
         <div class="scores">
           <div class="score"><span class="value">{{ result.noteAccuracy }} %</span><span class="label">Töne getroffen</span></div>
+          <div v-if="playThrough" class="score">
+            <span class="value">{{ result.rhythmAccuracy === null ? '–' : `${result.rhythmAccuracy} %` }}</span><span class="label">im Takt</span>
+          </div>
           <div class="score"><span class="value">{{ result.errors }}</span><span class="label">falsche Tasten</span></div>
-          <div class="score"><span class="value">{{ formatSeconds(result.timeMs) }}</span><span class="label">Zeit</span></div>
+          <div v-if="playThrough" class="score"><span class="value">{{ result.missed }}</span><span class="label">nicht gespielt</span></div>
+          <div v-else class="score"><span class="value">{{ formatSeconds(result.timeMs) }}</span><span class="label">Zeit</span></div>
         </div>
-        <p class="legend">Grün: auf Anhieb getroffen · Rot: erst nach einer falschen Taste</p>
+        <p v-if="playThrough" class="legend">Grün: im Takt · Orange: zu früh oder zu spät · Rot: nicht gespielt</p>
+        <p v-else class="legend">Grün: auf Anhieb getroffen · Rot: erst nach einer falschen Taste</p>
         <div class="listen">
           <button v-if="store.playing" @click="store.stopSound()">■ Stopp</button>
           <template v-else>
@@ -138,13 +192,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </template>
         </div>
         <div class="continue">
-          <button class="primary large" @click="store.next()">Weiter</button>
+          <div class="buttons">
+            <button class="large" @click="store.repeat()">Nochmal</button>
+            <button class="primary large" @click="store.next()">Weiter</button>
+          </div>
           <span class="hint">oder beliebige Taste am Piano</span>
         </div>
       </div>
 
       <PianoKeyboard
-        v-if="appSettings.showKeyboard"
+        v-if="appSettings.showKeyboard && !result?.rating"
         class="keys"
         :pressed="midi.held"
         :interactive="true"
@@ -312,5 +369,21 @@ h3 {
 }
 .keys {
   flex-shrink: 0;
+}
+.count {
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+.comparison {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.5rem;
+}
+.continue .buttons {
+  display: flex;
+  gap: 0.75rem;
 }
 </style>

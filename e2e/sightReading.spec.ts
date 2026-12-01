@@ -61,3 +61,40 @@ test('draws both hands on a grand staff', async ({ page }) => {
   // Two staves of five lines per measure, four measures.
   await expect(page.locator('.piece svg .vf-stave')).toHaveCount(8)
 })
+
+/** Level 1, one measure, fastest tempo: count-in and piece take about three seconds. */
+async function startPlayThrough(page: Page) {
+  await page.goto('/#/sight-reading')
+  await page.getByRole('button', { name: /Ein Ton: Viertel und Pausen/ }).click()
+  await page.getByRole('radio', { name: 'Rechte Hand' }).click()
+  await page.getByRole('radio', { name: '1', exact: true }).click()
+  await page.getByRole('radio', { name: 'Durchspielen' }).click()
+  await page.locator('#bpm').fill('160')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.piece svg')).toBeVisible()
+}
+
+test('play-through: a key starts the count-in, the result compares with the piece', async ({ page }) => {
+  await startPlayThrough(page)
+  await playNote(page, 60)
+  await expect(page.locator('.count')).toContainText(/Vorzähler|Gleich/)
+  await expect(page.locator('.result')).toBeVisible({ timeout: 8000 })
+  await expect(page.locator('.score', { hasText: 'Töne getroffen' })).toContainText('0 %')
+  await expect(page.locator('.score', { hasText: 'nicht gespielt' })).not.toContainText(/^0/)
+  await expect(page.locator('.roll svg')).toBeVisible()
+})
+
+test('play-through: the same piece can be repeated as often as wanted', async ({ page }) => {
+  await startPlayThrough(page)
+  // VexFlow numbers its elements anew on every drawing.
+  const drawing = async () => (await page.locator('.piece svg').innerHTML()).replace(/ id="[^"]*"/g, '')
+  const firstPiece = await drawing()
+  for (let round = 0; round < 2; round++) {
+    await page.getByRole('button', { name: '▶ Vorzählen' }).click()
+    await expect(page.locator('.result')).toBeVisible({ timeout: 8000 })
+    await page.locator('.result').getByRole('button', { name: 'Nochmal' }).click()
+    await expect(page.locator('.result')).toBeHidden()
+    await expect(page.getByRole('button', { name: '▶ Vorzählen' })).toBeVisible()
+  }
+  expect(await drawing()).toBe(firstPiece)
+})
