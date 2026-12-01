@@ -14,44 +14,29 @@ export interface FakePianoOptions {
  */
 export async function installFakePiano(page: Page, options: FakePianoOptions = {}) {
   await page.addInitScript((echo) => {
-    type Listener = (e: { data: Uint8Array; timeStamp: number }) => void
-    const listeners = new Set<Listener>()
     const input = {
       id: 'fake-piano',
       name: 'Test-Piano',
-      manufacturer: 'Test',
-      type: 'input',
       state: 'connected',
-      connection: 'open',
-      onmidimessage: null as null | Listener,
-      addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
-      removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
-    }
-    /** Like a real port: the app's handler and any monitor listeners get every message. */
-    const deliver = (e: { data: Uint8Array; timeStamp: number }) => {
-      input.onmidimessage?.(e)
-      for (const listener of listeners) listener(e)
+      onmidimessage: null as null | ((e: { data: Uint8Array; timeStamp: number }) => void),
     }
     const received: number[][] = []
     const output = {
       id: 'fake-piano-out',
       name: 'Test-Piano',
-      manufacturer: 'Test',
-      type: 'output',
       state: 'connected',
-      connection: 'open',
       send(data: number[]) {
         received.push([...data])
         const command = data[0] & 0xf0
         if (echo && (command === 0x90 || command === 0x80)) {
-          deliver({ data: new Uint8Array(data), timeStamp: performance.now() })
+          input.onmidimessage?.({ data: new Uint8Array(data), timeStamp: performance.now() })
         }
       },
     }
     const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null }
     Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access })
     const w = window as unknown as PianoWindow
-    w.pianoSend = (bytes) => deliver({ data: new Uint8Array(bytes), timeStamp: performance.now() })
+    w.pianoSend = (bytes) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() })
     w.pianoReceived = () => received
   }, options.echo ?? false)
 }

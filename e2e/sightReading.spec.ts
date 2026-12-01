@@ -78,6 +78,7 @@ test('play-through: a key starts the count-in, the result compares with the piec
   await startPlayThrough(page)
   await playNote(page, 60)
   await expect(page.locator('.count')).toContainText(/Vorzähler|Gleich/)
+  await expect(page.locator('.beat.on')).toHaveCount(1)
   await expect(page.locator('.result')).toBeVisible({ timeout: 8000 })
   await expect(page.locator('.score', { hasText: 'Töne getroffen' })).toContainText('0 %')
   await expect(page.locator('.score', { hasText: 'nicht gespielt' })).not.toContainText(/^0/)

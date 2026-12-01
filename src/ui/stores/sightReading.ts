@@ -11,10 +11,8 @@ import { useSettingsStore } from './settings'
 
 export interface SightReadingSettings extends PieceSettings {
   mode: SightReadingMode
-  /** Quarter notes per minute: metronome, rhythm rating and model solution. */
+  /** Quarter notes per minute: count-in, rhythm rating and model solution. */
   bpm: number
-  /** "Durchspielen": the metronome keeps clicking after the count-in. */
-  metronome: boolean
 }
 
 export const DEFAULT_SIGHT_READING: SightReadingSettings = {
@@ -24,7 +22,6 @@ export const DEFAULT_SIGHT_READING: SightReadingSettings = {
   ...LEVELS[0].settings,
   mode: 'wait',
   bpm: 80,
-  metronome: true,
 }
 
 const SETTINGS_KEY = 'sightReading'
@@ -47,7 +44,9 @@ export const useSightReadingStore = defineStore('sightReading', () => {
 
   async function loadSettings(): Promise<SightReadingSettings> {
     const stored = await storage.settings.get<Partial<SightReadingSettings>>(SETTINGS_KEY)
-    return { ...plainCopy(DEFAULT_SIGHT_READING), ...stored }
+    // "metronome" moved to the app settings as an opt-in click.
+    const { metronome: _old, ...rest } = (stored ?? {}) as Partial<SightReadingSettings> & { metronome?: boolean }
+    return { ...plainCopy(DEFAULT_SIGHT_READING), ...rest }
   }
 
   async function start(settings: SightReadingSettings) {
@@ -109,17 +108,16 @@ export const useSightReadingStore = defineStore('sightReading', () => {
   function onSnapshot(s: SightReadingSnapshot, previous: SightReadingSnapshot | null) {
     const changed = s.phase !== previous?.phase || s.pieceNumber !== previous?.pieceNumber
     if (!changed) return
-    if (s.phase === 'countIn') startMetronome(s)
+    if (s.phase === 'countIn' && useSettingsStore().settings.metronomeClick) startMetronome(s)
     else if (s.phase !== 'playing') metronome.stop()
     if (s.phase === 'result' && useSettingsStore().settings.autoPlaySolution) void play('both')
     if (s.phase !== 'result' && previous?.phase === 'result') stopSound()
   }
 
-  /** One measure count-in; with the metronome on, it keeps the beat to the end of the piece. */
+  /** Opt-in click from the count-in to the end of the piece, alongside the visual beat. */
   function startMetronome(s: SightReadingSnapshot) {
     const beats = s.piece.time.beats
-    const pieceBeats = options.metronome ? s.piece.measures * beats : 0
-    metronome.start({ firstBeatAt: s.countInAt!, beatMs: tickMs(s.bpm) * TICKS_PER_QUARTER, beatsPerMeasure: beats, beats: beats + pieceBeats })
+    metronome.start({ firstBeatAt: s.countInAt!, beatMs: tickMs(s.bpm) * TICKS_PER_QUARTER, beatsPerMeasure: beats, beats: beats * (s.piece.measures + 1) })
   }
 
   /** My own playing first, as it is still in my ear, then the model solution to compare. */

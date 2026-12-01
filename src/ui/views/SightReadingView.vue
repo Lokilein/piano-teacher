@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { HANDS, LEVELS, NOTE_RANGES, RHYTHM_LEVELS, TEXTURES, type Level, matchingLevel } from '@/exercises'
 import { TICKS_PER_QUARTER, TIME_SIGNATURES, tickMs, timeSignatureId } from '@/theory'
+import BeatIndicator from '../components/BeatIndicator.vue'
 import ChoiceChips from '../components/ChoiceChips.vue'
 import MultiChips from '../components/MultiChips.vue'
 import PianoKeyboard from '../components/PianoKeyboard.vue'
@@ -10,6 +11,7 @@ import PianoRoll from '../components/PianoRoll.vue'
 import ScoreHistory from '../components/ScoreHistory.vue'
 import type { PieceRecord } from '@/storage'
 import SegmentedControl from '../components/SegmentedControl.vue'
+import { beatPosition } from '../notation/beat'
 import { pieceMarks } from '../notation/pieceMarks'
 import { formatSeconds } from '../format'
 import { HANDS_LABELS, RANGE_LABELS, RHYTHM_LABELS, TEXTURE_LABELS } from '../sightReadingText'
@@ -83,6 +85,8 @@ onUnmounted(() => cancelAnimationFrame(frame))
 
 const marks = computed(() => (snapshot.value ? pieceMarks(snapshot.value, now.value) : {}))
 
+const beat = computed(() => (snapshot.value ? beatPosition(snapshot.value, now.value) : null))
+
 /** "1 2 3 4" of the count-in, then the measure being played. */
 const countText = computed(() => {
   const s = snapshot.value
@@ -115,7 +119,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <h2>Vom Blatt spielen</h2>
         <p class="intro">
           Jedes Mal ein neues, kurzes Stück – zufällig, aber nach den Regeln der Harmonielehre. Im Modus „Warten“ geht
-          es erst mit der richtigen Taste weiter; beim „Durchspielen“ zählt das Metronom vor, und jeder Anschlag zählt.
+          es erst mit der richtigen Taste weiter; beim „Durchspielen“ zählt die App einen Takt vor, zeigt den Schlag als Lichtpunkte, und jeder Anschlag zählt.
         </p>
 
         <h3>Stufe</h3>
@@ -149,10 +153,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <SegmentedControl v-model="settings.mode" :options="options.mode" aria-label="Modus" />
           <label for="bpm">Tempo</label>
           <span class="tempo"><input id="bpm" v-model.number="settings.bpm" type="range" min="40" max="160" step="5" /> {{ settings.bpm }} Viertel/min</span>
-          <template v-if="settings.mode === 'playThrough'">
-            <label for="metronome">Metronom</label>
-            <span class="tempo"><input id="metronome" v-model="settings.metronome" type="checkbox" /> auch während des Stücks, nicht nur zum Vorzählen</span>
-          </template>
         </div>
       </div>
       <div class="setup-start">
@@ -169,7 +169,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <template v-if="playThrough">
           <button v-if="snapshot.phase === 'reading'" class="primary" @click="store.begin()">▶ Vorzählen</button>
           <span v-if="snapshot.phase === 'reading'" class="hint">oder beliebige Taste am Piano – sie zählt nicht mit.</span>
-          <span v-else-if="snapshot.phase !== 'result'" class="count">{{ countText }}</span>
+          <template v-else-if="snapshot.phase !== 'result'">
+            <BeatIndicator :position="beat" :beats-per-measure="snapshot.piece.time.beats" />
+            <span class="count">{{ countText }}</span>
+          </template>
         </template>
         <span class="spacer" />
         <button @click="store.repeat()">Nochmal</button>

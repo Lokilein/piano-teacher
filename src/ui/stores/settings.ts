@@ -27,6 +27,11 @@ export interface AppSettings {
   volume: number
   /** Loudness of the replay of my own answer (its loudest note), in percent. */
   answerVolume: number
+  /**
+   * Audible click in "Durchspielen", off by default: the beat is shown visually,
+   * and a piano that is a USB audio device gets the click over the same cable.
+   */
+  metronomeClick: boolean
 }
 
 const DEFAULTS: AppSettings = {
@@ -42,6 +47,7 @@ const DEFAULTS: AppSettings = {
   pathKeyIds: ['C:major'],
   volume: 100,
   answerVolume: 100,
+  metronomeClick: false,
 }
 
 const STORAGE_KEY = 'app'

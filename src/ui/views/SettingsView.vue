@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { backupFileName, requestPersistentStorage } from '@/storage'
-import MidiMonitor from '../components/MidiMonitor.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import { sound, storage } from '../services'
 import { performChord } from '@/theory'
@@ -125,6 +124,12 @@ const statusText = computed(() => {
         Die Wiedergabe deiner Antwort wird auf diese Lautstärke angehoben, auch wenn du leise gespielt hast; laut und
         leise innerhalb deines Spiels bleiben erhalten. Dein Spiel am Piano selbst bleibt immer unverändert.
       </p>
+      <label class="row"><input v-model="settings.metronomeClick" type="checkbox" /> Metronom-Klick beim „Durchspielen“ (Vom Blatt spielen)</label>
+      <p class="note">
+        Der Schlag wird immer als Lichtpunkte angezeigt; der Klick kommt zusätzlich als Ton vom Tablet. Ist das Piano
+        auch ein USB-Audiogerät (z. B. Yamaha P-145), leitet Android den Klick über das Kabel zum Piano – das kann bei
+        manchen Geräten die Verbindung stören. Lautstärke über die Medienlautstärke des Tablets.
+      </p>
       <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (erst meine Antwort vom Piano, dann die Musterlösung)</label>
     </section>
 
@@ -161,18 +166,6 @@ const statusText = computed(() => {
       </div>
       <p v-if="backupMessage">{{ backupMessage }}</p>
     </section>
-
-    <section class="debug">
-      <h2>Debug</h2>
-      <details>
-        <summary>MIDI-Monitor</summary>
-        <p class="note">
-          Zeigt alles, was über MIDI ankommt, auch Nachrichten, die die App sonst ignoriert, und wann ein Anschluss
-          verschwindet oder wiederkommt. Mit „Als Text kopieren“ lässt sich das Protokoll weitergeben.
-        </p>
-        <MidiMonitor />
-      </details>
-    </section>
   </div>
 </template>
 
@@ -181,16 +174,6 @@ const statusText = computed(() => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
   gap: 1.5rem 3rem;
-}
-section.debug {
-  grid-column: 1 / -1;
-}
-summary {
-  cursor: pointer;
-  font-weight: 600;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
 }
 section {
   display: flex;
