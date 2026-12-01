@@ -122,6 +122,17 @@ describe('SoundOutput', () => {
     expect(log).toContain('on 64 50')
   })
 
+  it('plays my own answer at its own volume, not at the app volume', async () => {
+    const clock = fakeTimers()
+    const { sink, log } = recordingSink()
+    const output = new SoundOutput(sink, clock.timers, clock.now)
+    output.setVolume(0.5)
+    const done = output.play([{ midi: 64, startMs: 0, durationMs: 100, velocity: 100 }], 1)
+    clock.advance(100)
+    await done
+    expect(log).toContain('on 64 100')
+  })
+
   it('lets a quick tap on the screen ring for a moment, but not into the next press', () => {
     const clock = fakeTimers()
     const { sink, log } = recordingSink()

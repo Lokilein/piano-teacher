@@ -25,6 +25,8 @@ export interface AppSettings {
   pathKeyIds: string[]
   /** Loudness of everything the app plays, in percent. */
   volume: number
+  /** Loudness of the replay of my own answer (its loudest note), in percent. */
+  answerVolume: number
 }
 
 const DEFAULTS: AppSettings = {
@@ -39,6 +41,7 @@ const DEFAULTS: AppSettings = {
   autoPlaySolution: true,
   pathKeyIds: ['C:major'],
   volume: 100,
+  answerVolume: 100,
 }
 
 const STORAGE_KEY = 'app'

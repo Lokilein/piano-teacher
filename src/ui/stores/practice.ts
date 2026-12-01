@@ -11,7 +11,7 @@ import {
   exerciseFor,
 } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
-import { PracticeSession, type SessionPhase, type SessionSnapshot, solutionPerformance } from '@/session'
+import { PracticeSession, type SessionPhase, type SessionSnapshot, atLoudness, solutionPerformance } from '@/session'
 import { createWakeLock } from '../composables/useWakeLock'
 import type { PracticeMode } from '../categories'
 import { inputHub, sound, storage } from '../services'
@@ -179,7 +179,12 @@ export const usePracticeStore = defineStore('practice', () => {
       if (id !== playbackId) return
     }
     // Taken only now, so keys released during the solution ring as long as they were held.
-    await sound.play(current.answerPerformance())
+    await sound.play(atLoudness(current.answerPerformance(), answerLevel()), 1)
+  }
+
+  /** "Meine Antwort" is brought to its own level, independent of the app's volume. */
+  function answerLevel(): number {
+    return useSettingsStore().settings.answerVolume / 100
   }
 
   function stopSound() {

@@ -110,11 +110,20 @@ const statusText = computed(() => {
         <button @click="sound.play(performChord([60, 64, 67], 'togetherThenBroken'))">▶ Testton</button>
       </p>
       <label class="row">
-        Lautstärke
+        <span class="volume-label">Lautstärke</span>
         <input v-model.number="settings.volume" type="range" min="10" max="100" step="5" class="volume" aria-label="Lautstärke" />
         <span class="volume-value">{{ settings.volume }} %</span>
       </label>
-      <p class="note">Gilt für alles, was die App spielt. Dein eigenes Spiel am Piano bleibt unverändert.</p>
+      <p class="note">Für Musterlösung, Aufgaben beim Hören und die Bildschirm-Tastatur.</p>
+      <label class="row">
+        <span class="volume-label">Meine Antwort</span>
+        <input v-model.number="settings.answerVolume" type="range" min="10" max="100" step="5" class="volume" aria-label="Lautstärke meiner Antwort" />
+        <span class="volume-value">{{ settings.answerVolume }} %</span>
+      </label>
+      <p class="note">
+        Die Wiedergabe deiner Antwort wird auf diese Lautstärke angehoben, auch wenn du leise gespielt hast; laut und
+        leise innerhalb deines Spiels bleiben erhalten. Dein Spiel am Piano selbst bleibt immer unverändert.
+      </p>
       <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (Musterlösung, danach meine Antwort vom Piano)</label>
     </section>
 
@@ -179,6 +188,9 @@ p {
 }
 .volume {
   width: min(320px, 50vw);
+}
+.volume-label {
+  min-width: 7.5em;
 }
 .volume-value {
   min-width: 3.5em;

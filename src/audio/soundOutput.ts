@@ -16,9 +16,15 @@ export class SoundOutput {
   private readonly keysDown = new Map<number, number>()
   private readonly pendingReleases = new Map<number, unknown>()
   private volume = 1
+  /** The volume of the running performance; a recorded answer brings its own. */
+  private performanceVolume = 1
   /** Every note the app plays passes here, so the volume applies to piano and speaker alike. */
   private readonly output: NoteSink = {
     noteOn: (midi, velocity) => this.target.noteOn(midi, velocity * this.volume),
+    noteOff: (midi) => this.target.noteOff(midi),
+  }
+  private readonly performanceOutput: NoteSink = {
+    noteOn: (midi, velocity) => this.target.noteOn(midi, velocity * this.performanceVolume),
     noteOff: (midi) => this.target.noteOff(midi),
   }
 
@@ -27,7 +33,7 @@ export class SoundOutput {
     private readonly timers: Timers = browserTimers,
     private readonly now: () => number = () => performance.now(),
   ) {
-    this.sequencer = new Sequencer(() => this.output, timers)
+    this.sequencer = new Sequencer(() => this.performanceOutput, timers)
   }
 
   /** The piano's MIDI-Out port, or null to use the tablet's speaker. */
@@ -58,7 +64,12 @@ export class SoundOutput {
     return () => this.listeners.delete(listener)
   }
 
-  async play(notes: readonly SoundNote[]): Promise<void> {
+  /**
+   * Plays at the app's volume, unless `volume` (0–1) is given: the replay of my own
+   * answer has a level of its own, as its velocities come from my playing.
+   */
+  async play(notes: readonly SoundNote[], volume?: number): Promise<void> {
+    this.performanceVolume = volume ?? this.volume
     const done = this.sequencer.play(notes)
     this.emit(this.sequencer.isPlaying)
     await done
