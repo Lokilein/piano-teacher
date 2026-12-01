@@ -8,6 +8,7 @@ export const router = createRouter({
     { path: '/', component: HomeView },
     { path: '/practice/:category', component: () => import('./views/PracticeView.vue') },
     { path: '/programme/:id', component: () => import('./views/PracticeView.vue') },
+    { path: '/sight-reading', component: () => import('./views/SightReadingView.vue') },
     { path: '/stats', component: () => import('./views/StatsView.vue') },
     { path: '/reference', component: () => import('./views/ReferenceView.vue') },
     { path: '/settings', component: () => import('./views/SettingsView.vue') },

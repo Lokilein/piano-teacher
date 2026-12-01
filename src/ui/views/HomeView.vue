@@ -95,6 +95,17 @@ function selectGroup(group: PathGroup) {
     </section>
 
     <section>
+      <h2>Vom Blatt spielen</h2>
+      <p class="intro">Kurze, immer neue Stücke von einem Ton bis zu beiden Händen mit Akkorden.</p>
+      <div class="custom">
+        <RouterLink to="/sight-reading" class="tile">
+          <h3>Vom Blatt spielen</h3>
+          <p>1–4 Takte nach Stufen, einhändig oder zweihändig</p>
+        </RouterLink>
+      </div>
+    </section>
+
+    <section>
       <h2>Eigene Einstellungen</h2>
       <p class="intro">Jede Kategorie mit allen Filtern, und der Mix daraus.</p>
       <div class="custom">

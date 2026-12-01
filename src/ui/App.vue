@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useMidiStore } from './stores/midi'
 import { usePracticeStore } from './stores/practice'
+import { useSightReadingStore } from './stores/sightReading'
 
 const midi = useMidiStore()
 const practice = usePracticeStore()
+const sightReading = useSightReadingStore()
 const version = __APP_VERSION__
 
 // Updates wait for confirmation so a running exercise is never interrupted.
@@ -21,7 +23,7 @@ const midiLabel = computed(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ practising: practice.isActive }">
+  <div class="app" :class="{ practising: practice.isActive || sightReading.isActive }">
     <header>
       <h1><RouterLink to="/">Klavier-Trainer</RouterLink></h1>
       <nav>

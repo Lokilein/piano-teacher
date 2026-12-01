@@ -23,3 +23,4 @@ export function exerciseFor<T extends Task>(category: Category): Exercise<T> {
 }
 export * from './taskIds'
 export * from './programmes'
+export * from './sightReading'

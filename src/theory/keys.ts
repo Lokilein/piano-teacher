@@ -71,6 +71,17 @@ export function scalePitchClasses(key: Key): PitchClass[] {
   return result
 }
 
+/**
+ * Minor with the raised seventh (leading tone), as used for the dominant: a minor
+ * gets G♯, so V is E major. Major keys are returned unchanged.
+ */
+export function harmonicScalePitchClasses(key: Key): PitchClass[] {
+  const scale = scalePitchClasses(key)
+  if (key.mode === 'major') return scale
+  const seventh = scale[6]
+  return [...scale.slice(0, 6), { ...seventh, accidental: (seventh.accidental + 1) as Accidental }]
+}
+
 function accidentalFor(letter: (typeof LETTERS)[number], targetChroma: number): Accidental {
   // Normalise into -6..5 so that e.g. B# (letter B, target 0) yields +1 rather than -11.
   const diff = mod(targetChroma - letterSemitones(letter) + 6, 12) - 6
