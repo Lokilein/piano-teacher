@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput, solutionKeys } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { midiOf } from '@/theory'
-import { PracticeSession, RESULT_INPUT_DELAY_MS, SUCCESS_FEEDBACK_MS } from './practiceSession'
+import { PracticeSession, RELEASE_WAIT_MS, RESULT_INPUT_DELAY_MS, SUCCESS_FEEDBACK_MS } from './practiceSession'
 
 function setup(showResult = false) {
   let now = 1000
@@ -37,6 +37,7 @@ function setup(showResult = false) {
     session,
     recorded,
     pressAt: (midi: number, time: number) => session.handleInput(press(midi, time)),
+    releaseAt: (midi: number, time: number) => session.handleInput({ type: 'off', midi, time, held: new Set() }),
     target,
     press: (midi: number) => session.handleInput(press(midi)),
     advance: (ms: number) => {
@@ -105,11 +106,15 @@ describe('PracticeSession', () => {
 })
 
 describe('PracticeSession with result page', () => {
-  it('shows the result after a correct answer and continues with any key after a short delay', () => {
-    const { session, recorded, target, pressAt, advance } = setup(true)
+  it('shows the result once the keys are released and continues with any key after a short delay', () => {
+    const { session, recorded, target, pressAt, releaseAt, advance } = setup(true)
     const first = session.snapshot.task.id
     advance(1200)
     session.handleInput({ type: 'on', midi: target(), time: 2200, held: new Set([target()]) })
+    // Solved and timed, but the page waits until the key is let go.
+    expect(session.snapshot.phase).toBe('success')
+    expect(recorded).toHaveLength(1)
+    releaseAt(target(), 2200)
     expect(session.snapshot.phase).toBe('result')
     expect(session.snapshot.result).toMatchObject({ outcome: 'correct', timeMs: 1200, playedKeys: [target()] })
     expect(recorded).toHaveLength(1)
@@ -120,6 +125,14 @@ describe('PracticeSession with result page', () => {
     expect(session.snapshot.phase).toBe('running')
     expect(session.snapshot.task.id).not.toBe(first)
     expect(recorded).toHaveLength(1)
+  })
+
+  it('shows the result after a while even if a release gets lost', () => {
+    const { session, target, press, advance } = setup(true)
+    press(target())
+    expect(session.snapshot.phase).toBe('success')
+    advance(RELEASE_WAIT_MS)
+    expect(session.snapshot.phase).toBe('result')
   })
 
   it('continues with the button as well', () => {
@@ -155,6 +168,12 @@ describe('PracticeSession with result page', () => {
     on(60, 2100)
     on(64, 2200)
     on(67, 2300)
+    expect(session.snapshot.phase).toBe('success')
+    for (const midi of [60, 64, 67]) {
+      held.delete(midi)
+      session.handleInput({ type: 'off', midi, time: 2500, held: new Set(held) })
+    }
+    // The continue key is still down, but it does not belong to this task.
     expect(session.snapshot.phase).toBe('result')
     expect(session.snapshot.errors).toBe(0)
   })
@@ -246,14 +265,15 @@ describe('PracticeSession – replay of my answer', () => {
     session.handleInput(fromPiano('on', target() + 1, 1100))
     session.handleInput(fromPiano('off', target() + 1, 1150))
     session.handleInput(fromPiano('on', target(), 1200))
-    expect(session.snapshot.result?.hasOwnAnswer).toBe(true)
     session.handleInput(fromPiano('off', target(), 1500))
+    expect(session.snapshot.result?.hasOwnAnswer).toBe(true)
     expect(session.answerPerformance()).toEqual([{ midi: target(), startMs: 0, durationMs: 300, velocity: 64 }])
   })
 
   it('has no own answer for on-screen clicks or when given up without playing', () => {
-    const { session, target, press } = setup(true)
+    const { session, target, press, releaseAt } = setup(true)
     press(target())
+    releaseAt(target(), 1000)
     expect(session.snapshot.result?.hasOwnAnswer).toBe(false)
     session.continue()
     session.giveUp()
@@ -283,9 +303,11 @@ describe('PracticeSession – ear training', () => {
       if (prompt.kind !== 'listen') throw new Error('expected a listen prompt')
       return midiOf(prompt.steps[0][0])
     }
+    // A short tap: pressed and released.
     const press = (midi: number) => {
       now += 500
       session.handleInput({ type: 'on', midi, time: now, held: new Set([midi]) })
+      session.handleInput({ type: 'off', midi, time: now + 100, held: new Set() })
     }
     return { session, recorded, heard, press }
   }

@@ -25,6 +25,12 @@ export const SUCCESS_FEEDBACK_MS = 400
  */
 export const RESULT_INPUT_DELAY_MS = 500
 
+/**
+ * The result page waits until all keys are released, so the last note can ring
+ * out. Should a release get lost (e.g. cable pulled), it appears after this time.
+ */
+export const RELEASE_WAIT_MS = 4000
+
 export type SessionPhase = 'running' | 'success' | 'paused' | 'result'
 
 export type Outcome = 'correct' | 'gaveUp' | 'skipped'
@@ -99,6 +105,8 @@ export class PracticeSession {
   private staleKeys = new Set<number>()
   private lastHeld: ReadonlySet<number> = new Set()
   private recording = new AnswerRecording()
+  /** Solved, but keys are still held: the result page follows once they are released. */
+  private pendingResult: { timeMs: number | null; playedKeys: number[] } | null = null
 
   constructor(private readonly deps: SessionDependencies) {
     this.history = [...deps.history]
@@ -125,6 +133,11 @@ export class PracticeSession {
       else if (input.time - this.resultShownAt >= RESULT_INPUT_DELAY_MS) this.next()
       return
     }
+    if (this.pendingResult) {
+      if (input.type === 'off') this.recording.release(input.midi, input.time)
+      if (input.held.size === 0) this.showPendingResult()
+      return
+    }
     if (this.state.phase !== 'running') return
     this.record(input)
     const verdict = this.evaluator.handle(input)
@@ -136,7 +149,7 @@ export class PracticeSession {
     } else if (verdict === 'success') {
       this.recording.finish(input.time)
       this.update({ progress })
-      this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal), this.playedKeys(input, progress))
+      this.succeed(Math.max(0, input.time - this.shownAt - this.pausedTotal), this.playedKeys(input, progress), input.held)
     } else if (input.type === 'on') {
       this.update({ showingError: false, progress })
     }
@@ -185,20 +198,37 @@ export class PracticeSession {
     return this.state.phase === 'running' || this.state.phase === 'paused'
   }
 
-  private succeed(measured: number, playedKeys: number[]): void {
+  private succeed(measured: number, playedKeys: number[], held: ReadonlySet<number>): void {
     // Ear training is about hearing right, not about speed.
     const timeMs = this.isEar ? null : measured
     this.store({ timeMs, gaveUp: false })
     const lastTimeMs = timeMs ?? this.state.lastTimeMs
     this.state = { ...this.state, showingError: false, lastTimeMs, completed: this.state.completed + 1 }
     if (this.deps.showResult ?? true) {
-      this.showResult('correct', timeMs, playedKeys)
+      if (held.size === 0) {
+        this.showResult('correct', timeMs, playedKeys)
+        return
+      }
+      // Green while the keys are still down; switching pages mid-note feels abrupt.
+      this.pendingResult = { timeMs, playedKeys }
+      this.update({ phase: 'success' })
+      const waiting = this.pendingResult
+      this.deps.schedule(() => {
+        if (this.pendingResult === waiting) this.showPendingResult()
+      }, RELEASE_WAIT_MS)
       return
     }
     this.update({ phase: 'success' })
     this.deps.schedule(() => {
       if (this.state.phase === 'success') this.next()
     }, SUCCESS_FEEDBACK_MS)
+  }
+
+  private showPendingResult(): void {
+    const pending = this.pendingResult
+    if (!pending) return
+    this.pendingResult = null
+    this.showResult('correct', pending.timeMs, pending.playedKeys)
   }
 
   private showResult(outcome: Outcome, timeMs: number | null, playedKeys: number[]): void {

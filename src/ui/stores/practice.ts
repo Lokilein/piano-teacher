@@ -29,7 +29,7 @@ export const DEFAULT_MIX: MixSettings = { categories: [...CATEGORIES], selection
 const settingsKey = (mode: PracticeMode) => `filters:${mode}`
 const PROGRAMME_SELECTION_KEY = 'programme-selection'
 
-/** Silence between the solution and my own answer, so the two are heard as separate. */
+/** Silence between my own answer and the solution, so the two are heard as separate. */
 const ANSWER_PAUSE_MS = 700
 /** Ear training: a short silence before a new task, so it is not heard as part of the last. */
 const NEW_TASK_DELAY_MS = 400
@@ -165,21 +165,25 @@ export const usePracticeStore = defineStore('practice', () => {
     void sound.play(prompt.performance)
   }
 
-  /** Result page: the solution, my own answer from the piano, or both one after another. */
+  /**
+   * Result page: the solution, my own answer from the piano, or both – my answer
+   * first, as it is still in my ear, then the solution to compare it with.
+   */
   async function play(which: Playback) {
     stopSound()
     const id = playbackId
     const result = snapshot.value?.result
     const current = session
     if (!result || !current) return
-    if (which !== 'answer') {
-      await sound.play(solutionPerformance(result.solution))
-      if (id !== playbackId || which === 'solution' || !result.hasOwnAnswer) return
-      await new Promise((resolve) => setTimeout(resolve, ANSWER_PAUSE_MS))
-      if (id !== playbackId) return
-    }
-    // Taken only now, so keys released during the solution ring as long as they were held.
-    await sound.play(atLoudness(current.answerPerformance(), answerLevel()), 1)
+    const answer = () => sound.play(atLoudness(current.answerPerformance(), answerLevel()), 1)
+    const solution = () => sound.play(solutionPerformance(result.solution))
+    if (which === 'answer') return answer()
+    if (which === 'solution' || !result.hasOwnAnswer) return solution()
+    await answer()
+    if (id !== playbackId) return
+    await new Promise((resolve) => setTimeout(resolve, ANSWER_PAUSE_MS))
+    if (id !== playbackId) return
+    await solution()
   }
 
   /** "Meine Antwort" is brought to its own level, independent of the app's volume. */

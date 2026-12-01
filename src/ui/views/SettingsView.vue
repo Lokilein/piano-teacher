@@ -124,7 +124,7 @@ const statusText = computed(() => {
         Die Wiedergabe deiner Antwort wird auf diese Lautstärke angehoben, auch wenn du leise gespielt hast; laut und
         leise innerhalb deines Spiels bleiben erhalten. Dein Spiel am Piano selbst bleibt immer unverändert.
       </p>
-      <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (Musterlösung, danach meine Antwort vom Piano)</label>
+      <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (erst meine Antwort vom Piano, dann die Musterlösung)</label>
     </section>
 
     <section>

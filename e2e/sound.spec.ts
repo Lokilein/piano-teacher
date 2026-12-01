@@ -29,13 +29,16 @@ test.describe('with the piano connected', () => {
     expect(await noteOns(page)).toEqual([])
   })
 
-  test('the result page plays the solution and my own answer', async ({ page }) => {
+  test('the result page plays my own answer first, then the solution', async ({ page }) => {
     await startMiddleCOnly(page)
     await pressKey(page, 60, 33)
+    // Solved, but the page only changes once the key is let go.
+    await expect(page.locator('.prompt.success')).toBeVisible()
+    await expect(page.locator('.result')).toHaveCount(0)
     await releaseKey(page, 60)
     await expect(page.locator('.result .heading')).toContainText('Richtig!')
-    // Automatic: first the solution (default velocity), then my soft answer lifted to full loudness.
-    await expect.poll(async () => (await noteOns(page)).map((m) => m[2])).toEqual([80, 127])
+    // Automatic: first my soft answer lifted to full loudness, then the solution (default velocity).
+    await expect.poll(async () => (await noteOns(page)).map((m) => m[2])).toEqual([127, 80])
     await page.getByRole('button', { name: '▶ Meine Antwort' }).click()
     await expect.poll(async () => (await noteOns(page)).length).toBe(3)
     expect((await noteOns(page))[2]).toEqual([NOTE_ON, 60, 127])
