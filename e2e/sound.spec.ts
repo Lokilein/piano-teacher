@@ -34,11 +34,11 @@ test.describe('with the piano connected', () => {
     await pressKey(page, 60, 33)
     await releaseKey(page, 60)
     await expect(page.locator('.result .heading')).toContainText('Richtig!')
-    // Automatic: first the solution (default velocity), then my answer with my velocity.
-    await expect.poll(async () => (await noteOns(page)).map((m) => m[2])).toEqual([80, 33])
+    // Automatic: first the solution (default velocity), then my soft answer lifted to full loudness.
+    await expect.poll(async () => (await noteOns(page)).map((m) => m[2])).toEqual([80, 127])
     await page.getByRole('button', { name: '▶ Meine Antwort' }).click()
     await expect.poll(async () => (await noteOns(page)).length).toBe(3)
-    expect((await noteOns(page))[2]).toEqual([NOTE_ON, 60, 33])
+    expect((await noteOns(page))[2]).toEqual([NOTE_ON, 60, 127])
   })
 
   test('"Weiß ich nicht" plays the solution but offers no own answer', async ({ page }) => {
