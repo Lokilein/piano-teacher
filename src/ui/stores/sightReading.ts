@@ -15,6 +15,8 @@ export interface SightReadingSettings extends PieceSettings {
   bpm: number
   /** "Durchspielen": the metronome keeps clicking after the count-in. */
   metronome: boolean
+  /** Loudness of the metronome in percent, independent of the app's volume. */
+  metronomeVolume: number
 }
 
 export const DEFAULT_SIGHT_READING: SightReadingSettings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SIGHT_READING: SightReadingSettings = {
   mode: 'wait',
   bpm: 80,
   metronome: true,
+  metronomeVolume: 100,
 }
 
 const SETTINGS_KEY = 'sightReading'
@@ -119,7 +122,7 @@ export const useSightReadingStore = defineStore('sightReading', () => {
   function startMetronome(s: SightReadingSnapshot) {
     const beats = s.piece.time.beats
     const pieceBeats = options.metronome ? s.piece.measures * beats : 0
-    metronome.start({ firstBeatAt: s.countInAt!, beatMs: tickMs(s.bpm) * TICKS_PER_QUARTER, beatsPerMeasure: beats, beats: beats + pieceBeats })
+    metronome.start({ firstBeatAt: s.countInAt!, beatMs: tickMs(s.bpm) * TICKS_PER_QUARTER, beatsPerMeasure: beats, beats: beats + pieceBeats, volume: options.metronomeVolume / 100 })
   }
 
   /** My own playing first, as it is still in my ear, then the model solution to compare. */

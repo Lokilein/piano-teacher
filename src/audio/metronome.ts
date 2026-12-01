@@ -2,8 +2,9 @@
 const ACCENT_HZ = 1600
 const BEAT_HZ = 1000
 const CLICK_SECONDS = 0.04
-const ACCENT_GAIN = 0.6
-const BEAT_GAIN = 0.35
+/** At full volume; a click is short, so it may be loud without being annoying. */
+const ACCENT_GAIN = 1
+const BEAT_GAIN = 0.6
 
 export interface MetronomeRun {
   /** Time of the first click, same time base as performance.now(). */
@@ -12,11 +13,15 @@ export interface MetronomeRun {
   beatsPerMeasure: number
   /** Number of clicks: the count-in, plus the piece if the metronome keeps going. */
   beats: number
+  /** 0–1. */
+  volume: number
 }
 
 /**
- * Clicks on the tablet's speaker – never on the piano, whose echo would come back
- * as key presses. All clicks are scheduled on the audio clock in advance, so they
+ * Clicks as audio of the tablet – never as MIDI notes, whose echo would come back
+ * as key presses. A piano that is also a USB audio device (e.g. Yamaha P-145)
+ * plays them through its own speakers, as Android routes the tablet's sound there.
+ * All clicks are scheduled on the audio clock in advance, so they
  * stay exact even when the page is busy.
  */
 export class Metronome {
@@ -44,9 +49,12 @@ export class Metronome {
       const accent = i % run.beatsPerMeasure === 0
       const at = toAudioTime(run.firstBeatAt + i * run.beatMs)
       const oscillator = context.createOscillator()
+      // A square wave cuts through the sound of the piano better than a sine.
+      oscillator.type = 'square'
       oscillator.frequency.value = accent ? ACCENT_HZ : BEAT_HZ
       const gain = context.createGain()
-      gain.gain.setValueAtTime(accent ? ACCENT_GAIN : BEAT_GAIN, at)
+      const volume = Math.min(1, Math.max(0.001, run.volume))
+      gain.gain.setValueAtTime((accent ? ACCENT_GAIN : BEAT_GAIN) * volume, at)
       gain.gain.exponentialRampToValueAtTime(0.001, at + CLICK_SECONDS)
       oscillator.connect(gain).connect(context.destination)
       oscillator.start(at)
