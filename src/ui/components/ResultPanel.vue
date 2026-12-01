@@ -8,7 +8,7 @@ import { formatSeconds } from '../format'
 import StaffDisplay from './StaffDisplay.vue'
 
 const props = defineProps<{ result: Result; playing: boolean }>()
-defineEmits<{ continue: []; play: [which: 'solution' | 'answer']; stop: [] }>()
+defineEmits<{ play: [which: 'solution' | 'answer']; stop: [] }>()
 const { settings } = useSettingsStore()
 
 const solution = computed(() => props.result.solution)
@@ -46,8 +46,6 @@ const heading = computed(() => {
           <button v-if="result.hasOwnAnswer" @click="$emit('play', 'answer')">▶ Meine Antwort</button>
         </template>
       </div>
-      <button class="primary large" @click="$emit('continue')">Weiter</button>
-      <div class="hint">oder beliebige Taste am Piano, Enter oder Leertaste</div>
     </div>
     <div class="staff">
       <StaffDisplay :clef="clef" :key-signature="solution.key" :notes="staffNotes" />
@@ -100,10 +98,6 @@ const heading = computed(() => {
   display: flex;
   gap: 0.75rem;
   margin-bottom: 0.5rem;
-}
-.hint {
-  font-size: 0.9rem;
-  color: var(--muted);
 }
 .staff {
   height: 100%;

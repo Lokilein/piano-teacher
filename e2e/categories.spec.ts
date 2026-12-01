@@ -6,10 +6,10 @@ test.beforeEach(async ({ page }) => {
   await installFakePiano(page)
 })
 
-/** Limits a category to C major only. */
+/** Limits a category to C major only (the first key chosen). */
 async function onlyCMajor(page: import('@playwright/test').Page) {
-  await choose(page, 'Tonarten', 'Einzelne Tonart')
-  await page.getByRole('radio', { name: 'C-Dur', exact: true }).click()
+  await choose(page, 'Tonarten', 'Ausgewählte Tonarten')
+  await expect(page.getByRole('checkbox', { name: 'C-Dur', exact: true })).toHaveAttribute('aria-checked', 'true')
 }
 
 test('scale: a wrong note restarts the run, the full scale succeeds', async ({ page }) => {

@@ -15,7 +15,11 @@ import {
   parseKeyId,
 } from '@/theory'
 
-export type KeyFilter = { kind: 'single'; keyId: string } | { kind: 'maxAccidentals'; max: number }
+export type KeyFilter =
+  | { kind: 'single'; keyId: string }
+  /** Any choice of keys, e.g. all keys with one accidental. */
+  | { kind: 'list'; keyIds: string[] }
+  | { kind: 'maxAccidentals'; max: number }
 export type ClefFilter = Clef | 'both'
 /** "ear": the task is only played (ear training) – not timed, only right or wrong. */
 export type PromptFilter = 'staff' | 'name' | 'both' | 'ear'
@@ -88,8 +92,19 @@ export const BASE_FILTERS: ExerciseFilters = {
 }
 
 export function selectedKeys(filter: KeyFilter, modes?: readonly Mode[]): Key[] {
-  const keys = filter.kind === 'single' ? [parseKeyId(filter.keyId)] : keysWithMaxAccidentals(filter.max)
+  const keys = chosenKeys(filter)
   return modes ? keys.filter((k) => modes.includes(k.mode)) : keys
+}
+
+function chosenKeys(filter: KeyFilter): Key[] {
+  switch (filter.kind) {
+    case 'single':
+      return [parseKeyId(filter.keyId)]
+    case 'list':
+      return filter.keyIds.map(parseKeyId)
+    case 'maxAccidentals':
+      return keysWithMaxAccidentals(filter.max)
+  }
 }
 
 export function selectedClefs(filter: ClefFilter): Clef[] {

@@ -1,4 +1,15 @@
-import { type IntervalName, type Key, ALL_KEYS, DEGREES, INTERVAL_NAMES, accidentalCount, keyId, relativeKey, signatureFifths } from '@/theory'
+import {
+  type IntervalName,
+  type Key,
+  ALL_KEYS,
+  DEGREES,
+  INTERVAL_NAMES,
+  accidentalCount,
+  keyId,
+  parseKeyId,
+  relativeKey,
+  signatureFifths,
+} from '@/theory'
 import { type ExerciseFilters, BASE_FILTERS } from './filters'
 import type { Category } from './types'
 
@@ -13,7 +24,7 @@ export interface ProgrammePart {
 }
 
 /** The steps of the learning path, the same for every key. */
-export const PATH_STEPS = ['notesTreble', 'notesBass', 'scale', 'primaryTriads', 'inversions', 'degrees', 'intervals', 'all'] as const
+export const PATH_STEPS = ['notesTreble', 'notesBass', 'notesBoth', 'scale', 'primaryTriads', 'inversions', 'degrees', 'intervals', 'all'] as const
 export type PathStep = (typeof PATH_STEPS)[number]
 
 /** The ear-training levels, from relative hearing with help to absolute hearing. */
@@ -35,20 +46,16 @@ export const EAR_LEVELS = [
 export type EarLevel = (typeof EAR_LEVELS)[number]
 
 export type Programme =
-  | { id: string; kind: 'pathStep'; key: Key; step: PathStep; parts: ProgrammePart[] }
+  /** One step of the learning path for one or more keys, e.g. all keys with one sharp. */
+  | { id: string; kind: 'pathStep'; keys: Key[]; step: PathStep; parts: ProgrammePart[] }
   /** Everything learned so far: all keys up to this number of accidentals. */
   | { id: string; kind: 'review'; maxAccidentals: number; parts: ProgrammePart[] }
   | { id: string; kind: 'earLevel'; level: EarLevel; parts: ProgrammePart[] }
 
-export interface PathKey {
-  key: Key
-  steps: Programme[]
-}
-
 /** One group per number of accidentals: its keys, then a review of everything up to here. */
 export interface PathGroup {
   accidentals: number
-  keys: PathKey[]
+  keys: Key[]
   review: Programme
 }
 
@@ -64,10 +71,10 @@ export function pathKeys(): Key[] {
 }
 
 export function learningPath(): PathGroup[] {
-  const groups = new Map<number, PathKey[]>()
+  const groups = new Map<number, Key[]>()
   for (const key of pathKeys()) {
     const count = accidentalCount(key)
-    groups.set(count, [...(groups.get(count) ?? []), { key, steps: PATH_STEPS.map((step) => pathStep(key, step)) }])
+    groups.set(count, [...(groups.get(count) ?? []), key])
   }
   return [...groups].map(([accidentals, keys]) => ({ accidentals, keys, review: review(accidentals) }))
 }
@@ -76,24 +83,55 @@ export function earPath(): Programme[] {
   return EAR_LEVELS.map((level) => ({ id: `ear:${level}`, kind: 'earLevel', level, parts: earParts(level) }))
 }
 
+/** The steps of the learning path for the chosen keys, in path order. */
+export function pathSteps(keys: readonly Key[]): Programme[] {
+  const ordered = pathKeys().filter((k) => keys.some((chosen) => keyId(chosen) === keyId(k)))
+  if (ordered.length === 0) return []
+  return PATH_STEPS.map((step) => pathStep(ordered, step))
+}
+
 export function programmeById(id: string): Programme | null {
-  const all = [...learningPath().flatMap((g) => [...g.keys.flatMap((k) => k.steps), g.review]), ...earPath()]
+  if (id.startsWith('path:')) return pathStepById(id)
+  const all = [...learningPath().map((g) => g.review), ...earPath()]
   return all.find((p) => p.id === id) ?? null
 }
 
 // Learning path ---------------------------------------------------------------
 
-function pathStep(key: Key, step: PathStep): Programme {
-  return { id: `path:${keyId(key)}:${step}`, kind: 'pathStep', key, step, parts: pathParts(key, step) }
+/** Several keys are joined with "+": `path:G:major+E:minor:scale`. */
+const KEY_SEPARATOR = '+'
+
+function pathStep(keys: Key[], step: PathStep): Programme {
+  const id = `path:${keys.map(keyId).join(KEY_SEPARATOR)}:${step}`
+  return { id, kind: 'pathStep', keys, step, parts: pathParts(keys, step) }
 }
 
-function pathParts(key: Key, step: PathStep): ProgrammePart[] {
-  const base: ExerciseFilters = { ...BASE_FILTERS, keys: { kind: 'single', keyId: keyId(key) }, modes: [key.mode] }
+function pathStepById(id: string): Programme | null {
+  const rest = id.slice('path:'.length)
+  const at = rest.lastIndexOf(':')
+  const step = rest.slice(at + 1) as PathStep
+  if (at < 0 || !PATH_STEPS.includes(step)) return null
+  try {
+    const keys = rest.slice(0, at).split(KEY_SEPARATOR).map(parseKeyId)
+    return pathSteps(keys).find((p) => p.kind === 'pathStep' && p.step === step) ?? null
+  } catch {
+    return null
+  }
+}
+
+function pathParts(keys: Key[], step: PathStep): ProgrammePart[] {
+  const base: ExerciseFilters = {
+    ...BASE_FILTERS,
+    keys: keys.length === 1 ? { kind: 'single', keyId: keyId(keys[0]) } : { kind: 'list', keyIds: keys.map(keyId) },
+    modes: [...new Set(keys.map((k) => k.mode))],
+  }
   switch (step) {
     case 'notesTreble':
       return [{ category: 'notes', filters: { ...base, clef: 'treble' } }]
     case 'notesBass':
       return [{ category: 'notes', filters: { ...base, clef: 'bass' } }]
+    case 'notesBoth':
+      return [{ category: 'notes', filters: { ...base, clef: 'both' } }]
     case 'scale':
       return [{ category: 'scales', filters: base }]
     case 'primaryTriads':

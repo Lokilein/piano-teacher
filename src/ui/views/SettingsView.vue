@@ -109,6 +109,12 @@ const statusText = computed(() => {
         {{ midi.soundOnPiano ? 'Die App spielt über das Piano (MIDI-Out).' : 'Die App spielt über den Lautsprecher des Tablets.' }}
         <button @click="sound.play(performChord([60, 64, 67], 'togetherThenBroken'))">▶ Testton</button>
       </p>
+      <label class="row">
+        Lautstärke
+        <input v-model.number="settings.volume" type="range" min="10" max="100" step="5" class="volume" aria-label="Lautstärke" />
+        <span class="volume-value">{{ settings.volume }} %</span>
+      </label>
+      <p class="note">Gilt für alles, was die App spielt. Dein eigenes Spiel am Piano bleibt unverändert.</p>
       <label class="row"><input v-model="settings.autoPlaySolution" type="checkbox" /> Auflösung automatisch vorspielen (Musterlösung, danach meine Antwort vom Piano)</label>
     </section>
 
@@ -170,6 +176,17 @@ p {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+.volume {
+  width: min(320px, 50vw);
+}
+.volume-value {
+  min-width: 3.5em;
+}
+.note {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 .buttons {
   display: flex;

@@ -1,5 +1,5 @@
 import type { EarLevel, PathStep, Programme } from '@/exercises'
-import { type NamingSystem, keyName } from '@/theory'
+import { type Key, type NamingSystem, keyName } from '@/theory'
 
 interface Text {
   title: string
@@ -9,6 +9,7 @@ interface Text {
 export const PATH_STEP_TEXT: Record<PathStep, Text> = {
   notesTreble: { title: 'Töne im Violinschlüssel', description: 'Die Töne der Tonart lesen und finden, als Note und als Name.' },
   notesBass: { title: 'Töne im Bassschlüssel', description: 'Dasselbe im Bassschlüssel, für die linke Hand.' },
+  notesBoth: { title: 'Töne in beiden Schlüsseln', description: 'Violin- und Bassschlüssel gemischt.' },
   scale: { title: 'Tonleiter', description: 'Eine Oktave aufwärts, gefragt nach Namen oder nach Vorzeichen.' },
   primaryTriads: { title: 'Hauptdreiklänge', description: 'Die Dreiklänge auf I, IV und V in Grundstellung.' },
   inversions: { title: 'Hauptdreiklänge mit Umkehrungen', description: 'I, IV und V in Grundstellung, 1. und 2. Umkehrung.' },
@@ -36,7 +37,7 @@ export const EAR_LEVEL_TEXT: Record<EarLevel, Text> = {
 export function programmeTitle(programme: Programme, naming: NamingSystem): string {
   switch (programme.kind) {
     case 'pathStep':
-      return `${keyName(programme.key, naming)}: ${PATH_STEP_TEXT[programme.step].title}`
+      return `${keyNames(programme.keys, naming)}: ${PATH_STEP_TEXT[programme.step].title}`
     case 'review':
       return reviewTitle(programme.maxAccidentals)
     case 'earLevel':
@@ -65,6 +66,10 @@ export function programmeDescription(programme: Programme): string {
     case 'earLevel':
       return EAR_LEVEL_TEXT[programme.level].description
   }
+}
+
+export function keyNames(keys: readonly Key[], naming: NamingSystem): string {
+  return keys.map((k) => keyName(k, naming)).join(', ')
 }
 
 export function reviewTitle(maxAccidentals: number): string {

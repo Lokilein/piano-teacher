@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import type { NamingSystem } from '@/theory'
 import { DEFAULT_PROBLEM_POLICY, type ProblemPolicy } from '@/session'
-import { storage } from '../services'
+import { sound, storage } from '../services'
 import { plainCopy } from '../plainCopy'
 
 export interface AppSettings {
@@ -21,8 +21,10 @@ export interface AppSettings {
   trendsRandomOnly: boolean
   /** Play the solution (and my own answer) as soon as the result page appears. */
   autoPlaySolution: boolean
-  /** The key last chosen in the learning path on the start page. */
-  pathKeyId: string
+  /** The keys last chosen in the learning path on the start page. */
+  pathKeyIds: string[]
+  /** Loudness of everything the app plays, in percent. */
+  volume: number
 }
 
 const DEFAULTS: AppSettings = {
@@ -35,7 +37,8 @@ const DEFAULTS: AppSettings = {
   errorWindow: DEFAULT_PROBLEM_POLICY.errorWindow,
   trendsRandomOnly: true,
   autoPlaySolution: true,
-  pathKeyId: 'C:major',
+  pathKeyIds: ['C:major'],
+  volume: 100,
 }
 
 const STORAGE_KEY = 'app'
@@ -45,8 +48,10 @@ export const useSettingsStore = defineStore('settings', () => {
   const loaded = ref(false)
 
   async function load() {
-    const stored = await storage.settings.get<Partial<AppSettings>>(STORAGE_KEY)
-    settings.value = { ...DEFAULTS, ...stored }
+    const stored = await storage.settings.get<Partial<AppSettings> & { pathKeyId?: string }>(STORAGE_KEY)
+    // Before several keys could be chosen, only one was stored.
+    const { pathKeyId, ...rest } = stored ?? {}
+    settings.value = { ...DEFAULTS, ...(pathKeyId ? { pathKeyIds: [pathKeyId] } : {}), ...rest }
     loaded.value = true
   }
 
@@ -57,6 +62,8 @@ export const useSettingsStore = defineStore('settings', () => {
     },
     { deep: true },
   )
+
+  watch(() => settings.value.volume, (volume) => sound.setVolume(volume / 100), { immediate: true })
 
   function problemPolicy(): ProblemPolicy {
     return { ...DEFAULT_PROBLEM_POLICY, window: settings.value.problemWindow, errorWindow: settings.value.errorWindow }

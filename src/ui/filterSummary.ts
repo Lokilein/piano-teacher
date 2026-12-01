@@ -64,6 +64,7 @@ export const CHORD_STYLE_LABELS: Record<ChordStyle, string> = {
 /** One-line descriptions of the current filter values, shown on the collapsed rows. */
 export function keysSummary(filters: ExerciseFilters, naming: NamingSystem): string {
   if (filters.keys.kind === 'single') return keyName(parseKeyId(filters.keys.keyId), naming)
+  if (filters.keys.kind === 'list') return filters.keys.keyIds.map((id) => keyName(parseKeyId(id), naming)).join(', ')
   return filters.keys.max === 0 ? 'Ohne Vorzeichen' : `Bis ${filters.keys.max} Vorzeichen`
 }
 

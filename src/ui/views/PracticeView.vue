@@ -147,11 +147,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           v-else-if="snapshot.result"
           :result="snapshot.result"
           :playing="practice.playing"
-          @continue="practice.continueAfterSolution()"
           @play="practice.play"
           @stop="practice.stopSound()"
         />
         <PromptView v-else :prompt="snapshot.prompt" :status="status" :playing="practice.playing" @listen="practice.listen()" />
+      </div>
+
+      <!-- Outside the result panel and centred above the keys: never covered, and within reach of either hand. -->
+      <div v-if="snapshot.phase === 'result'" class="continue">
+        <button class="primary large" @click="practice.continueAfterSolution()">Weiter</button>
+        <span class="hint">oder beliebige Taste am Piano</span>
       </div>
 
       <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase === 'running'" class="progress" aria-label="Fortschritt">
@@ -262,6 +267,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .stage {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+}
+.continue {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+.continue button {
+  min-width: min(320px, 40vw);
+  justify-content: center;
+}
+.continue .hint {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .paused {
   height: 100%;

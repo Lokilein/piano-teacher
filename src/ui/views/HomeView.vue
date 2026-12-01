@@ -1,17 +1,39 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { earPath, learningPath } from '@/exercises'
-import { keyId, keyName } from '@/theory'
+import { type PathGroup, earPath, learningPath, pathSteps } from '@/exercises'
+import { type Key, accidentalCount, keyId, keyName } from '@/theory'
 import { CATEGORY_LABELS, CATEGORY_TILES } from '../categories'
-import { accidentalsLabel, tileText } from '../programmeText'
+import { accidentalsLabel, keyNames, tileText } from '../programmeText'
 import { useSettingsStore } from '../stores/settings'
 
 const { settings } = useSettingsStore()
 const path = learningPath()
 const ear = earPath()
 
-const selectedGroup = computed(() => path.find((g) => g.keys.some((k) => keyId(k.key) === settings.pathKeyId)) ?? path[0])
-const selectedKey = computed(() => selectedGroup.value.keys.find((k) => keyId(k.key) === settings.pathKeyId) ?? selectedGroup.value.keys[0])
+const isSelected = (key: Key) => settings.pathKeyIds.includes(keyId(key))
+const selectedKeys = computed(() => {
+  const keys = path.flatMap((g) => g.keys).filter(isSelected)
+  return keys.length > 0 ? keys : [path[0].keys[0]]
+})
+const steps = computed(() => pathSteps(selectedKeys.value))
+/** The review covers everything up to the selected key with the most accidentals. */
+const review = computed(() => {
+  const most = Math.max(...selectedKeys.value.map(accidentalCount))
+  return path.find((g) => g.accidentals === most)!.review
+})
+
+/** Several keys can be practised together, e.g. all keys with one accidental. */
+function toggleKey(key: Key) {
+  const id = keyId(key)
+  const ids = selectedKeys.value.map(keyId)
+  if (!ids.includes(id)) settings.pathKeyIds = [...ids, id]
+  else if (ids.length > 1) settings.pathKeyIds = ids.filter((k) => k !== id)
+}
+
+/** Tapping the group name selects exactly its keys; more can be added one by one. */
+function selectGroup(group: PathGroup) {
+  settings.pathKeyIds = group.keys.map(keyId)
+}
 </script>
 
 <template>
@@ -20,38 +42,40 @@ const selectedKey = computed(() => selectedGroup.value.keys.find((k) => keyId(k.
       <h2>Lernpfad</h2>
       <p class="intro">
         Tonart für Tonart durch den Quintenzirkel, jede Dur-Tonart mit ihrer parallelen Moll-Tonart. In jeder Tonart
-        erst die Töne, dann die Tonleiter, die Dreiklänge und die Intervalle.
+        erst die Töne, dann die Tonleiter, die Dreiklänge und die Intervalle. Mehrere Tonarten lassen sich zusammen
+        üben: mehrere antippen, oder die Überschrift einer Gruppe für alle Tonarten mit so vielen Vorzeichen.
       </p>
       <div class="keys">
         <div v-for="group in path" :key="group.accidentals" class="key-group">
-          <span class="group-label">{{ accidentalsLabel(group.accidentals) }}</span>
-          <span class="chips" role="radiogroup" :aria-label="accidentalsLabel(group.accidentals)">
+          <button type="button" class="group-label" @click="selectGroup(group)">{{ accidentalsLabel(group.accidentals) }}</button>
+          <span class="chips" role="group" :aria-label="accidentalsLabel(group.accidentals)">
             <button
-              v-for="entry in group.keys"
-              :key="keyId(entry.key)"
+              v-for="key in group.keys"
+              :key="keyId(key)"
               type="button"
-              role="radio"
+              role="checkbox"
               class="chip"
-              :class="{ selected: entry === selectedKey }"
-              :aria-checked="entry === selectedKey"
-              @click="settings.pathKeyId = keyId(entry.key)"
+              :class="{ selected: isSelected(key) }"
+              :aria-checked="isSelected(key)"
+              @click="toggleKey(key)"
             >
-              {{ keyName(entry.key, settings.naming) }}
+              {{ keyName(key, settings.naming) }}
             </button>
           </span>
         </div>
       </div>
+      <p class="chosen">Gewählt: <strong>{{ keyNames(selectedKeys, settings.naming) }}</strong></p>
       <ol class="steps">
-        <li v-for="step in selectedKey.steps" :key="step.id">
+        <li v-for="step in steps" :key="step.id">
           <RouterLink :to="`/programme/${step.id}`" class="tile">
             <h3>{{ tileText(step).title }}</h3>
             <p>{{ tileText(step).description }}</p>
           </RouterLink>
         </li>
         <li class="review">
-          <RouterLink :to="`/programme/${selectedGroup.review.id}`" class="tile">
-            <h3>{{ tileText(selectedGroup.review).title }}</h3>
-            <p>{{ tileText(selectedGroup.review).description }}</p>
+          <RouterLink :to="`/programme/${review.id}`" class="tile">
+            <h3>{{ tileText(review).title }}</h3>
+            <p>{{ tileText(review).description }}</p>
           </RouterLink>
         </li>
       </ol>
@@ -115,8 +139,20 @@ h2 {
   gap: 0.3rem;
 }
 .group-label {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
   font-size: 0.8rem;
   color: var(--muted);
+  text-decoration: underline dotted;
+}
+.chosen {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+.chosen strong {
+  color: var(--text);
 }
 .chips {
   display: flex;

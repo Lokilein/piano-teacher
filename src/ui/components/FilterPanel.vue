@@ -142,10 +142,20 @@ const degreeOptions = DEGREES.map((value) => ({ value, label: romanNumeral(value
 const degreePromptOptions = options<DegreePromptFilter>(DEGREE_PROMPT_LABELS)
 const intervalOptions = INTERVAL_NAMES.map((value) => ({ value, label: intervalName(value) }))
 
+/** A single key (from older saved filters) is shown as a choice of one. */
 const keyMode = computed({
-  get: () => filters.value.keys.kind,
+  get: () => (filters.value.keys.kind === 'maxAccidentals' ? 'maxAccidentals' : 'list'),
   set: (kind) => {
-    filters.value.keys = kind === 'single' ? { kind, keyId: 'C:major' } : { kind, max: 2 }
+    filters.value.keys = kind === 'list' ? { kind, keyIds: ['C:major'] } : { kind, max: 2 }
+  },
+})
+const chosenKeyIds = computed({
+  get: () => {
+    const keys = filters.value.keys
+    return keys.kind === 'list' ? keys.keyIds : keys.kind === 'single' ? [keys.keyId] : []
+  },
+  set: (keyIds: string[]) => {
+    filters.value.keys = { kind: 'list', keyIds }
   },
 })
 
@@ -223,7 +233,7 @@ onMounted(loadPresets)
         v-model="keyMode"
         :options="[
           { value: 'maxAccidentals', label: 'Nach Anzahl Vorzeichen' },
-          { value: 'single', label: 'Einzelne Tonart' },
+          { value: 'list', label: 'Ausgewählte Tonarten' },
         ]"
       />
       <template v-if="filters.keys.kind === 'maxAccidentals'">
@@ -232,9 +242,9 @@ onMounted(loadPresets)
       </template>
       <template v-else>
         <span class="hint">Dur</span>
-        <ChoiceChips v-model="filters.keys.keyId" :options="majorKeys" />
+        <MultiChips v-model="chosenKeyIds" :options="majorKeys" />
         <span class="hint">Moll</span>
-        <ChoiceChips v-model="filters.keys.keyId" :options="minorKeys" />
+        <MultiChips v-model="chosenKeyIds" :options="minorKeys" />
       </template>
     </FilterSection>
 

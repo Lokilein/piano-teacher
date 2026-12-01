@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { keyId } from '@/theory'
-import { earPath, exerciseFor, learningPath, pathKeys, programmeById, type Programme } from './index'
+import { keyId, parseKeyId } from '@/theory'
+import { earPath, exerciseFor, learningPath, pathKeys, pathSteps, programmeById, type Programme } from './index'
 
 const allProgrammes = (): Programme[] => [
-  ...learningPath().flatMap((g) => [...g.keys.flatMap((k) => k.steps), g.review]),
+  ...learningPath().flatMap((g) => [...g.keys.flatMap((k) => pathSteps([k])), pathSteps(g.keys), g.review].flat()),
   ...earPath(),
 ]
 
@@ -30,6 +30,25 @@ describe('programmes', () => {
     expect(programmeById('path:G:major:scale')).toMatchObject({ kind: 'pathStep', step: 'scale' })
     expect(programmeById('ear:intervalsWide')).toMatchObject({ kind: 'earLevel' })
     expect(programmeById('nonsense')).toBeNull()
+    expect(programmeById('path:X:major:scale')).toBeNull()
+    expect(programmeById('path:C:major:nonsense')).toBeNull()
+  })
+
+  it('practise several keys together, e.g. all keys with one accidental', () => {
+    const keys = ['F:major', 'G:major', 'E:minor', 'D:minor'].map(parseKeyId)
+    const scales = pathSteps(keys).find((p) => p.kind === 'pathStep' && p.step === 'scale')!
+    // In path order, whichever order they were chosen in.
+    expect(scales.id).toBe('path:G:major+E:minor+F:major+D:minor:scale')
+    expect(programmeById(scales.id)).toEqual(scales)
+    const ids = exerciseFor('scales').generate(scales.parts[0].filters).map((t) => t.id).sort()
+    expect(ids).toEqual(['scale:D:minor', 'scale:E:minor', 'scale:F:major', 'scale:G:major'])
+  })
+
+  it('offer the notes in both clefs', () => {
+    const both = programmeById('path:C:major:notesBoth')!
+    const ids = exerciseFor('notes').generate(both.parts[0].filters).map((t) => t.id)
+    expect(ids.some((id) => id.endsWith(':treble'))).toBe(true)
+    expect(ids.some((id) => id.endsWith(':bass'))).toBe(true)
   })
 
   it('practise the primary triads of the key', () => {

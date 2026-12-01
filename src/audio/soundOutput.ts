@@ -15,19 +15,33 @@ export class SoundOutput {
   private readonly listeners = new Set<(playing: boolean) => void>()
   private readonly keysDown = new Map<number, number>()
   private readonly pendingReleases = new Map<number, unknown>()
+  private volume = 1
+  /** Every note the app plays passes here, so the volume applies to piano and speaker alike. */
+  private readonly output: NoteSink = {
+    noteOn: (midi, velocity) => this.target.noteOn(midi, velocity * this.volume),
+    noteOff: (midi) => this.target.noteOff(midi),
+  }
 
   constructor(
     private readonly speaker: NoteSink,
     private readonly timers: Timers = browserTimers,
     private readonly now: () => number = () => performance.now(),
   ) {
-    this.sequencer = new Sequencer(() => this.sink, timers)
+    this.sequencer = new Sequencer(() => this.output, timers)
   }
 
   /** The piano's MIDI-Out port, or null to use the tablet's speaker. */
   setExternal(sink: NoteSink | null): void {
     this.stop()
     this.external = sink
+  }
+
+  /**
+   * 0–1. Scales the velocity rather than the piano's master volume (MIDI CC 7),
+   * because that would also make my own playing on the piano quieter.
+   */
+  setVolume(volume: number): void {
+    this.volume = Math.min(1, Math.max(0, volume))
   }
 
   get usesPiano(): boolean {
@@ -62,7 +76,7 @@ export class SoundOutput {
     this.stop()
     this.releaseNow(midi)
     this.keysDown.set(midi, this.now())
-    this.sink.noteOn(midi, velocity)
+    this.output.noteOn(midi, velocity)
   }
 
   keyUp(midi: number): void {
@@ -71,7 +85,7 @@ export class SoundOutput {
     this.keysDown.delete(midi)
     const remaining = pressedAt + MIN_SCREEN_NOTE_MS - this.now()
     if (remaining <= 0) {
-      this.sink.noteOff(midi)
+      this.output.noteOff(midi)
       return
     }
     this.pendingReleases.set(
@@ -86,10 +100,10 @@ export class SoundOutput {
     if (pending === undefined) return
     this.timers.clear(pending)
     this.pendingReleases.delete(midi)
-    this.sink.noteOff(midi)
+    this.output.noteOff(midi)
   }
 
-  private get sink(): NoteSink {
+  private get target(): NoteSink {
     return this.external ?? this.speaker
   }
 

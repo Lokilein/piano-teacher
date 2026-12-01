@@ -109,6 +109,19 @@ describe('SoundOutput', () => {
     expect(output.usesPiano).toBe(true)
   })
 
+  it('plays everything more quietly at a lower volume', async () => {
+    const clock = fakeTimers()
+    const { sink, log } = recordingSink()
+    const output = new SoundOutput(sink, clock.timers, clock.now)
+    output.setVolume(0.5)
+    output.keyDown(60, 80)
+    const done = output.play([{ midi: 64, startMs: 0, durationMs: 100, velocity: 100 }])
+    clock.advance(100)
+    await done
+    expect(log).toContain('on 60 40')
+    expect(log).toContain('on 64 50')
+  })
+
   it('lets a quick tap on the screen ring for a moment, but not into the next press', () => {
     const clock = fakeTimers()
     const { sink, log } = recordingSink()

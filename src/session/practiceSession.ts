@@ -118,6 +118,7 @@ export class PracticeSession {
 
   handleInput(raw: NoteInput): void {
     const input = this.withoutStaleKeys(raw)
+    if (!input) return
     if (this.state.phase === 'result') {
       // Releasing the last keys still belongs to the answer: it sets how long they ring.
       if (input.type === 'off') this.recording.release(input.midi, input.time)
@@ -220,9 +221,14 @@ export class PracticeSession {
     else this.recording.release(input.midi, input.time)
   }
 
-  private withoutStaleKeys(input: NoteInput): NoteInput {
+  /**
+   * Hides keys that were already held when the task appeared. Releasing such a key
+   * (typically the one that continued from the result page) is ignored altogether:
+   * for a chord a released wrong key would otherwise count as an error.
+   */
+  private withoutStaleKeys(input: NoteInput): NoteInput | null {
     this.lastHeld = input.held
-    if (input.type === 'off' || input.type === 'on') this.staleKeys.delete(input.midi)
+    if (this.staleKeys.delete(input.midi) && input.type === 'off') return null
     if (this.staleKeys.size === 0) return input
     return { ...input, held: new Set([...input.held].filter((key) => !this.staleKeys.has(key))) }
   }

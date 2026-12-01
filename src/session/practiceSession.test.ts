@@ -158,6 +158,38 @@ describe('PracticeSession with result page', () => {
     expect(session.snapshot.phase).toBe('result')
     expect(session.snapshot.errors).toBe(0)
   })
+
+  it('does not count releasing the key that continued as an error for a chord', async () => {
+    const { chordsExercise } = await import('@/exercises')
+    let now = 0
+    const tasks = chordsExercise.generate({ ...BASE_FILTERS, keys: { kind: 'single', keyId: 'C:major' }, prompt: 'name', inversions: [0] })
+    const session = new PracticeSession({
+      tasks,
+      exerciseFor: (task) => exerciseFor(task.category),
+      selection: 'random',
+      history: [],
+      record: () => {},
+      now: () => now,
+      schedule: () => {},
+      random: Math.random,
+    })
+    const held = new Set<number>()
+    const on = (midi: number, time: number) => {
+      held.add(midi)
+      session.handleInput({ type: 'on', midi, time, held: new Set(held) })
+    }
+    const off = (midi: number, time: number) => {
+      held.delete(midi)
+      session.handleInput({ type: 'off', midi, time, held: new Set(held) })
+    }
+    session.giveUp()
+    now = 1000
+    on(30, 2000) // any key continues …
+    off(30, 2150) // … and is let go in the next task
+    expect(session.snapshot.phase).toBe('running')
+    expect(session.snapshot.errors).toBe(0)
+    expect(session.snapshot.showingError).toBe(false)
+  })
 })
 
 describe('inOctaveOf', () => {
