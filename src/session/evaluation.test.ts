@@ -55,6 +55,24 @@ describe('evaluation', () => {
     expect(overview).toMatchObject({ hasData: true, medianToday: null, change: null, medianOverall: 1100, trend: [2000, 800] })
   })
 
+  it('tells why today has no median although I practised', () => {
+    const today = '2026-11-25'
+    const problemsOnly = [...attempts, attempt(today, 'note:C4:treble', 900, { selection: 'problems' })]
+    expect(categoryOverview('notes', problemsOnly, today, true)).toMatchObject({ medianToday: null, today: 'notRandom' })
+    expect(categoryOverview('notes', problemsOnly, today, false)).toMatchObject({ medianToday: 900, today: 'timed' })
+
+    const gaveUpOnly = [...attempts, attempt(today, 'note:C4:treble', null)]
+    expect(categoryOverview('notes', gaveUpOnly, today, true).today).toBe('untimed')
+    const earOnlyToday = [...attempts, attempt(today, 'ear:note:C:ref', null, { category: 'notes', gaveUp: false })]
+    expect(categoryOverview('notes', earOnlyToday, today, true).today).toBe('untimed')
+
+    expect(categoryOverview('notes', attempts, today, true).today).toBe('notPractised')
+  })
+
+  it('leaves problem-case practice out of the tile times on request', () => {
+    expect(categoryOverview('notes', attempts, '2026-11-20', true).medianToday).toBe(650)
+  })
+
   it('evaluates tasks with median, 70th percentile and error rate, sorted by change', () => {
     const tasks = evaluateTasks(notes, '2026-11-20')
     expect(tasks.map((t) => t.taskId)).toEqual(['note:C4:treble', 'note:C', 'note:B#3:bass', 'note:D4:treble'])

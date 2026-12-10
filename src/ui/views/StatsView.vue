@@ -46,7 +46,9 @@ const heard = computed(() => earOnly(ofCategoryAll.value))
 /** Category-wide figures may leave out problem-case practice, which picks slow tasks on purpose. */
 const forTrends = (list: readonly AttemptRecord[]) => (settings.trendsRandomOnly ? onlyRandom(list) : list)
 
-const overviews = computed(() => CATEGORIES.map((c) => categoryOverview(c, forTrends(attempts.value ?? []), today)))
+const overviews = computed(() =>
+  CATEGORIES.map((c) => categoryOverview(c, attempts.value ?? [], today, settings.trendsRandomOnly)),
+)
 const today = localDay(new Date())
 /** Today is always selectable, even before practising; earlier days only if practised. */
 const days = computed(() => [today, ...practiceDays(ofCategoryAll.value).reverse().filter((d) => d !== today)])

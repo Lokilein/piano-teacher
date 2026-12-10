@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CategoryOverview } from '@/session'
+import type { CategoryOverview, TodayStatus } from '@/session'
 import { CATEGORY_LABELS } from '../../categories'
 import { formatChange, formatPercent, formatSeconds } from '../../format'
 import Sparkline from './Sparkline.vue'
 
 const props = defineProps<{ overview: CategoryOverview; selected: boolean }>()
 defineEmits<{ select: [] }>()
+
+const TODAY_TEXT: Record<TodayStatus, string> = {
+  timed: 'Median heute',
+  notPractised: 'Heute noch nicht geübt',
+  notRandom: 'Heute nicht im Zufallsmodus',
+  untimed: 'Heute ohne gemessene Zeit',
+}
 
 /** Faster is better: a negative change is shown as an improvement. */
 const direction = computed(() => {
@@ -22,7 +29,7 @@ const direction = computed(() => {
     <template v-if="overview.hasData">
       <span class="value">{{ formatSeconds(overview.medianToday) }}</span>
       <span class="sub">
-        {{ overview.medianToday === null ? 'Heute noch nicht geübt' : 'Median heute' }} · gesamt
+        {{ TODAY_TEXT[overview.today] }} · gesamt
         {{ formatSeconds(overview.medianOverall) }}
       </span>
       <span class="bottom">

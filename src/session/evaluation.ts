@@ -63,12 +63,20 @@ export function dailyMedians(attempts: readonly AttemptRecord[]): DayMedian[] {
   })
 }
 
+/**
+ * Why the tile has or lacks a median for today. Practising today does not always
+ * yield a comparable time: problem-case practice may be left out of the category
+ * figures, ear training has no times, and given-up tasks have none either.
+ */
+export type TodayStatus = 'timed' | 'notPractised' | 'notRandom' | 'untimed'
+
 export interface CategoryOverview {
   category: Category
   /** Whether the category has any timed attempts. */
   hasData: boolean
-  /** Median of today; null if not practised today. */
+  /** Median of today; null if there is no comparable time today, see `today`. */
   medianToday: number | null
+  today: TodayStatus
   medianOverall: number | null
   /** Relative change of today against overall; negative = faster. */
   change: number | null
@@ -80,9 +88,17 @@ export interface CategoryOverview {
 /**
  * "Today" is always the real today, so the tile shows whether I practised today.
  * Gaps are only skipped in the past: the trend lists practice days only.
+ * With `randomOnly` the times leave out problem-case practice, but whether I
+ * practised today still looks at every attempt.
  */
-export function categoryOverview(category: Category, attempts: readonly AttemptRecord[], today: string): CategoryOverview {
-  const all = attempts.filter((a) => a.category === category)
+export function categoryOverview(
+  category: Category,
+  attempts: readonly AttemptRecord[],
+  today: string,
+  randomOnly = false,
+): CategoryOverview {
+  const unfiltered = attempts.filter((a) => a.category === category)
+  const all = randomOnly ? onlyRandom(unfiltered) : unfiltered
   const own = withoutEar(all)
   const heard = earOnly(all)
   const medianToday = median(times(own.filter((a) => a.day === today)))
@@ -91,11 +107,19 @@ export function categoryOverview(category: Category, attempts: readonly AttemptR
     category,
     hasData: own.length > 0,
     medianToday,
+    today: todayStatus(unfiltered.filter((a) => a.day === today), medianToday, randomOnly),
     medianOverall,
     change: relativeChange(medianToday, medianOverall),
     trend: dailyMedians(own).slice(-TREND_POINTS).map((d) => d.median),
     ear: heard.length === 0 ? null : { today: hitRate(heard.filter((a) => a.day === today)), overall: hitRate(heard)! },
   }
+}
+
+function todayStatus(today: readonly AttemptRecord[], medianToday: number | null, randomOnly: boolean): TodayStatus {
+  if (medianToday !== null) return 'timed'
+  if (today.length === 0) return 'notPractised'
+  const timedElsewhere = withoutEar(today).some((a) => isTimed(a) && a.selection !== 'random')
+  return randomOnly && timedElsewhere ? 'notRandom' : 'untimed'
 }
 
 export function relativeChange(value: number | null, reference: number | null): number | null {
