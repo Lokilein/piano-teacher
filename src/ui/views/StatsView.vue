@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { type AnswerMode, type Category, CATEGORIES, isNamingTaskId } from '@/exercises'
+import { type AnswerMode, type Category, CATEGORIES, answerModeOfTaskId } from '@/exercises'
 import {
   analyzeCategory,
   categoryOverview,
@@ -36,15 +36,16 @@ const { settings } = settingsStore
 const stored = ref<AttemptRecord[] | null>(null)
 onMounted(async () => (stored.value = await storage.attempts.all()))
 
-/** Named and played tasks are different skills, so they are evaluated apart. */
+/** Played, named and spelled tasks are different skills, so they are evaluated apart. */
 const answerMode = ref<AnswerMode>('play')
-const hasNamed = computed(() => (stored.value ?? []).some((a) => isNamingTaskId(a.taskId)))
-const answerOptions: { value: AnswerMode; label: string }[] = [
-  { value: 'play', label: 'Am Klavier' },
-  { value: 'name', label: 'Benannt' },
-]
+const ANSWER_MODE_LABELS: Record<AnswerMode, string> = { play: 'Am Klavier', name: 'Benannt', spell: 'Angetippt' }
+/** Only the ways of answering I have used; the switch appears once there is more than one. */
+const answerOptions = computed(() => {
+  const used = new Set((stored.value ?? []).map((a) => answerModeOfTaskId(a.taskId)))
+  return (['play', 'name', 'spell'] as const).filter((m) => used.has(m)).map((value) => ({ value, label: ANSWER_MODE_LABELS[value] }))
+})
 const attempts = computed(() =>
-  stored.value === null ? null : stored.value.filter((a) => isNamingTaskId(a.taskId) === (answerMode.value === 'name')),
+  stored.value === null ? null : stored.value.filter((a) => answerModeOfTaskId(a.taskId) === answerMode.value),
 )
 
 const category = ref<Category>('notes')
@@ -62,8 +63,9 @@ const days = computed(() => [today, ...practiceDays(ofCategoryAll.value).reverse
 
 // Choose the most practised category first.
 watch(stored, (all) => {
-  // Someone who has only named so far sees that right away.
-  if (all && all.length > 0 && all.every((a) => isNamingTaskId(a.taskId))) answerMode.value = 'name'
+  // Start with a way of answering that has data, played if there is any.
+  const used = answerOptions.value.map((o) => o.value)
+  if (all && used.length > 0 && !used.includes(answerMode.value)) answerMode.value = used[0]
   const list = attempts.value
   const counts = CATEGORIES.map((c) => (list ?? []).filter((a) => a.category === c).length)
   if (Math.max(...counts) > 0) category.value = CATEGORIES[counts.indexOf(Math.max(...counts))]
@@ -107,7 +109,7 @@ const dayLabel = computed(() => formatDay(day.value))
     <template v-else>
       <div class="filter-row">
         <h2>Auswertung</h2>
-        <ChoiceChips v-if="hasNamed" v-model="answerMode" :options="answerOptions" aria-label="Antwort" />
+        <ChoiceChips v-if="answerOptions.length > 1" v-model="answerMode" :options="answerOptions" aria-label="Antwort" />
         <label>
           Übungstag
           <select v-model="day">

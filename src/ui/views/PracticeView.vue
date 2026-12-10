@@ -167,6 +167,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           :status="status"
           :playing="practice.playing"
           :hide-names="snapshot.question !== null"
+          :hide-sub="snapshot.question?.kind === 'spell' && snapshot.task.category === 'scales'"
           @listen="practice.listen()"
         />
       </div>

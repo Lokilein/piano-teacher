@@ -107,16 +107,20 @@ const NOT_BY_EAR: SectionId[] = ['degreePrompts']
 /** Only one row is open at a time, so the list stays short. */
 const openSection = ref<SectionId | null>(null)
 const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
-const byEar = computed(() => filters.value.prompt === 'ear')
 const naming = computed(() => filters.value.answer === 'name')
+/** Spelling shows names only: no staff, nothing to hear. */
+const spelling = computed(() => filters.value.answer === 'spell')
+const byEar = computed(() => filters.value.prompt === 'ear' && !spelling.value)
 /** Chords asked only by degree have no staff and no name prompts. */
 const onlyDegrees = computed(() => props.category === 'chords' && !byEar.value && filters.value.degreePrompts === 'only')
 /** By ear, clef and range set where the notes are played. Scales use the range only by ear. */
-const usesStaff = computed(() => byEar.value || naming.value || (filters.value.prompt !== 'name' && !onlyDegrees.value))
+const usesStaff = computed(() => !spelling.value && (byEar.value || naming.value || (filters.value.prompt !== 'name' && !onlyDegrees.value)))
 const shows = (id: SectionId) => {
   if (!SECTIONS[props.category].includes(id)) return false
   // Naming has no octave to play in.
   if (id === 'earOctave' && naming.value) return false
+  // Spelled tasks are always shown by name; only scales choose between notes and key signature.
+  if (id === 'prompt' && spelling.value) return props.category === 'scales'
   if (EAR_ONLY.includes(id)) return byEar.value
   if (NOT_BY_EAR.includes(id)) return !byEar.value
   if (id === 'range' && props.category === 'scales') return byEar.value
@@ -127,15 +131,28 @@ const options = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
 const clefOptions = options<ClefFilter>(CLEF_LABELS)
 /** Naming needs something to see or hear: a name prompt would already be the answer. */
-const promptOptions = computed(() =>
-  options<PromptFilter>(PROMPT_LABELS[props.category]).filter((o) => !naming.value || o.value === 'staff' || o.value === 'ear'),
-)
+const promptOptions = computed(() => {
+  if (spelling.value) return options<PromptFilter>(SPELL_SCALE_LABELS).filter((o) => o.value !== 'ear')
+  return options<PromptFilter>(PROMPT_LABELS[props.category]).filter((o) => !naming.value || o.value === 'staff' || o.value === 'ear')
+})
 /** The play settings stay as they are; naming shows "name" and "both" as reading the staff. */
 const promptChoice = computed<PromptFilter>({
-  get: () => (naming.value && filters.value.prompt !== 'ear' ? 'staff' : filters.value.prompt),
+  get: () => {
+    if (spelling.value) return filters.value.prompt === 'ear' ? 'name' : filters.value.prompt
+    return naming.value && filters.value.prompt !== 'ear' ? 'staff' : filters.value.prompt
+  },
   set: (value) => (filters.value.prompt = value),
 })
-const answerOptions = options<AnswerMode>(ANSWER_LABELS)
+/** A single note has nothing to spell: its name would just be repeated. */
+const answerOptions = computed(() => options<AnswerMode>(ANSWER_LABELS).filter((o) => o.value !== 'spell' || props.category !== 'notes'))
+/** Scales by tapping: their notes, or the accidentals of their key. */
+const SPELL_SCALE_LABELS: Record<PromptFilter, string> = {
+  name: 'Töne der Tonleiter',
+  staff: 'Vorzeichen',
+  both: 'Beides',
+  // Not offered; a stored "Hören" counts as the notes of the scale.
+  ear: 'Töne der Tonleiter',
+}
 const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
 const modeOptions = options<Mode>(MODE_LABELS)
 const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
@@ -245,8 +262,8 @@ onMounted(loadPresets)
     >
       <ChoiceChips v-model="filters.answer" :options="answerOptions" />
       <span class="hint">
-        Ohne Klavier benennst du, was du siehst oder hörst: Noten, Akkorde, Intervalle, Tonarten nach Vorzeichen. Benannte
-        Aufgaben werden getrennt ausgewertet.
+        Ohne Klavier: Beim Benennen nennst du, was du siehst oder hörst. Beim Antippen siehst du einen Namen (z. B.
+        „D-Dur, 2. Umkehrung“) und tippst seine Töne der Reihe nach. Beides wird getrennt ausgewertet.
       </span>
     </FilterSection>
 
@@ -380,7 +397,7 @@ onMounted(loadPresets)
     <FilterSection
       v-if="shows('prompt')"
       title="Abfrageart"
-      :summary="PROMPT_LABELS[category][promptChoice]"
+      :summary="spelling ? SPELL_SCALE_LABELS[promptChoice] : PROMPT_LABELS[category][promptChoice]"
       :open="openSection === 'prompt'"
       @toggle="toggle('prompt')"
     >
@@ -388,6 +405,10 @@ onMounted(loadPresets)
       <span v-if="byEar" class="hint">
         Hören: Die Aufgabe wird vorgespielt, du {{ naming ? 'benennst sie' : 'spielst sie nach' }}. Bei einem Fehler
         hörst du sie noch einmal. Gewertet wird nur richtig oder falsch, nicht die Zeit.
+      </span>
+      <span v-else-if="spelling" class="hint">
+        Zur Tonart tippst du die Töne der Tonleiter aufwärts oder die Vorzeichen in ihrer Reihenfolge (Fis, Cis, … bzw. B,
+        Es, …).
       </span>
       <span v-else-if="naming && category === 'scales'" class="hint">
         Du siehst die Vorzeichen und ob Dur oder Moll, und nennst die Tonart. Nach Gehör: Dur oder Moll?

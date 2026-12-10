@@ -68,9 +68,65 @@ test('named tasks are evaluated apart from played ones', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Beenden' }).click()
   await page.getByRole('link', { name: 'Auswertung' }).click()
-  // Only named so far: the statistics open on "Benannt".
-  await expect(page.getByRole('radio', { name: 'Benannt' })).toHaveAttribute('aria-checked', 'true')
+  // Only named so far: no switch, the named tasks are shown.
+  await expect(page.getByRole('radio', { name: 'Am Klavier' })).toHaveCount(0)
   await expect(page.locator('.tile', { hasText: 'Tasten' })).toContainText('heute')
-  await page.getByRole('radio', { name: 'Am Klavier' }).click()
-  await expect(page.locator('.tile', { hasText: 'Tasten' })).toContainText('Noch keine Daten')
+
+  // The answer is stored per category: back to the piano, with the same single task.
+  await page.goto('/#/practice/notes')
+  await choose(page, 'Antwort', 'Am Klavier spielen')
+  await choose(page, 'Abfrageart', 'Als Note')
+  await expectTaskCount(page, 1)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.staff svg')).toBeVisible()
+  await playNote(page, 60)
+  await expect(page.locator('.result')).toBeVisible()
+  await page.getByRole('button', { name: 'Beenden' }).click()
+  await page.getByRole('link', { name: 'Auswertung' }).click()
+  await expect(page.getByRole('radio', { name: 'Am Klavier' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('.card', { hasText: 'Alle Aufgaben' })).toContainText('1 Aufgaben')
+  await page.getByRole('radio', { name: 'Benannt' }).click()
+  await expect(page.locator('.card', { hasText: 'Alle Aufgaben' }).locator('tbody tr').first().locator('td').nth(6)).toHaveText('3')
+})
+
+test('spells a chord by tapping its notes from the lowest up', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await choose(page, 'Antwort', 'Töne antippen (ohne Klavier)')
+  await choose(page, 'Tonarten', 'Ausgewählte Tonarten')
+  await toggleChip(page, 'Umkehrungen', 'Grundstellung')
+  await page.getByRole('checkbox', { name: '1. Umkehrung', exact: true }).click()
+  await expectTaskCount(page, 1)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+
+  // C major, 2nd inversion: G – C – E.
+  await expect(page.locator('.prompt')).toContainText('2. Umkehrung')
+  const pad = page.locator('.answer-pad')
+  await pad.getByRole('button', { name: 'C', exact: true }).click()
+  await expect(pad.locator('.notes')).toHaveText('C')
+  await pad.getByRole('button', { name: 'Letzten Ton löschen' }).click()
+  await pad.getByRole('button', { name: 'C', exact: true }).click()
+  await pad.getByRole('button', { name: 'E', exact: true }).click()
+  await pad.getByRole('button', { name: 'G', exact: true }).click()
+  await expect(pad.locator('.wrong')).toBeVisible()
+  await expect(pad.locator('.notes')).toHaveText('…')
+  for (const name of ['G', 'C', 'E']) await pad.getByRole('button', { name, exact: true }).click()
+  await expect(page.locator('.result .heading')).toContainText('Richtig')
+})
+
+test('spells the accidentals of a key, also none', async ({ page }) => {
+  await page.goto('/#/practice/scales')
+  await choose(page, 'Antwort', 'Töne antippen (ohne Klavier)')
+  await choose(page, 'Tonarten', 'Ausgewählte Tonarten')
+  await choose(page, 'Abfrageart', 'Vorzeichen')
+  await expectTaskCount(page, 1)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.answer-pad')).toContainText('Welche Vorzeichen?')
+  await page.getByRole('button', { name: 'Keine Vorzeichen' }).click()
+  await expect(page.locator('.result .heading')).toContainText('Richtig')
+})
+
+test('single notes cannot be spelled', async ({ page }) => {
+  await page.goto('/#/practice/notes')
+  await openRow(page, 'Antwort')
+  await expect(page.getByRole('radio', { name: 'Töne antippen (ohne Klavier)' })).toHaveCount(0)
 })

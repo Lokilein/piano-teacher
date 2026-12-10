@@ -116,3 +116,67 @@ describe('playing', () => {
     expect(ids.some(isNamingTaskId)).toBe(false)
   })
 })
+
+describe('spelling: tapping the notes of what is named', () => {
+  const spelling = (changes: Partial<ExerciseFilters>): ExerciseFilters => ({ ...BASE_FILTERS, answer: 'spell', ...changes })
+  const spell = (task: Task) => {
+    const exercise = exerciseFor(task.category)
+    const prompt = exercise.present(task, fixed)
+    return { prompt, question: exercise.spellQuestion!(task, prompt) }
+  }
+  const notes = (...ids: string[]) => ({ kind: 'spell' as const, pitchClasses: ids.map(pc) })
+
+  it('has nothing to spell for single notes', () => {
+    expect(tasksFor('notes', spelling({}))).toEqual([])
+  })
+
+  it('spells a chord from its lowest note up, as its name says', () => {
+    const tasks = tasksFor('chords', spelling({ keys: only('D:major'), modes: ['major'], inversions: [2], prompt: 'staff' }))
+    expect(tasks.map((t) => t.id)).toEqual(['spell:chord:D:major:inv2'])
+    const { prompt, question } = spell(tasks[0])
+    expect(prompt.kind).toBe('chordName')
+    expect(isCorrectAnswer(question, notes('A', 'D', 'F#'))).toBe(true)
+    expect(isCorrectAnswer(question, notes('D', 'F#', 'A'))).toBe(false)
+    expect(isCorrectAnswer(question, notes('A', 'D', 'Gb'))).toBe(false)
+  })
+
+  it('spells a chord asked by degree', () => {
+    const tasks = tasksFor('chords', spelling({ keys: only('C:major'), modes: ['major'], degrees: [4], inversions: [0], degreePrompts: 'only' }))
+    const { prompt, question } = spell(tasks[0])
+    expect(prompt.kind).toBe('chordDegree')
+    expect(isCorrectAnswer(question, notes('F', 'A', 'C'))).toBe(true)
+  })
+
+  it('spells the target of an interval', () => {
+    const tasks = tasksFor('intervals', spelling({ keys: only('E:major'), intervals: ['M3'], direction: 'up' }))
+    const task = tasks.find((t) => t.id === 'spell:interval:M3:up:E:mel')!
+    const { prompt, question } = spell(task)
+    expect(prompt.kind).toBe('intervalName')
+    expect(question).toMatchObject({ target: 'interval', knownLength: true })
+    expect(isCorrectAnswer(question, notes('G#'))).toBe(true)
+    expect(isCorrectAnswer(question, notes('Ab'))).toBe(false)
+  })
+
+  it('spells a scale, or the accidentals of its key in their order', () => {
+    const tasks = tasksFor('scales', spelling({ keys: only('Eb:major'), modes: ['major'], prompt: 'both' }))
+    expect(tasks.map((t) => t.id).sort()).toEqual(['spell:scale:Eb:major', 'spell:scale:Eb:major:sig'])
+    const scale = spell(tasks.find((t) => t.id === 'spell:scale:Eb:major')!).question
+    expect(isCorrectAnswer(scale, notes('Eb', 'F', 'G', 'Ab', 'Bb', 'C', 'D'))).toBe(true)
+    const signature = spell(tasks.find((t) => t.id.endsWith(':sig'))!).question
+    expect(signature).toMatchObject({ target: 'signature', knownLength: false })
+    expect(isCorrectAnswer(signature, notes('Bb', 'Eb', 'Ab'))).toBe(true)
+    expect(isCorrectAnswer(signature, notes('Eb', 'Bb', 'Ab'))).toBe(false)
+  })
+
+  it('accepts no accidentals for C major and sharps in their order', () => {
+    const [c] = tasksFor('scales', spelling({ keys: only('C:major'), modes: ['major'], prompt: 'staff' }))
+    expect(isCorrectAnswer(spell(c).question, notes())).toBe(true)
+    const [e] = tasksFor('scales', spelling({ keys: only('E:major'), modes: ['major'], prompt: 'staff' }))
+    expect(isCorrectAnswer(spell(e).question, notes('F#', 'C#', 'G#', 'D#'))).toBe(true)
+  })
+
+  it('reads spelled tasks back', () => {
+    expect(parseTaskId('spell:scale:Eb:major:sig')).toMatchObject({ category: 'scales', spelled: true, signature: true })
+    expect(parseTaskId('spell:chord:D:major:inv2')).toMatchObject({ category: 'chords', spelled: true, inversion: 2 })
+  })
+})

@@ -2,6 +2,7 @@ import {
   type Clef,
   type Key,
   type Pitch,
+  type PitchClass,
   chroma,
   isInRange,
   letterIndex,
@@ -33,6 +34,8 @@ export type ScaleTask = Task & {
   /** Ear training: octaves of the tonic in which the scale is played, and whether the tonic is shown. */
   octaves: number[]
   hint: boolean
+  /** Tapping without the piano: the notes of the scale, or the accidentals of its key signature. */
+  spell?: 'scale' | 'signature'
 }
 
 /** Without a range filter for scales, ear training plays them around middle C. */
@@ -54,6 +57,7 @@ export const scalesExercise: Exercise<ScaleTask> = {
         hint: filters.earHint,
       }))
     }
+    if (filters.answer === 'spell') return generateSpelling(filters)
     const promptKinds: ScaleTask['promptKinds'] = []
     if (includesNamePrompts(filters.prompt)) promptKinds.push('name')
     if (includesStaffPrompts(filters.prompt)) promptKinds.push('signature')
@@ -69,6 +73,7 @@ export const scalesExercise: Exercise<ScaleTask> = {
   },
 
   present(task, random): Prompt {
+    if (task.spell) return { kind: 'scaleName', key: task.key }
     if (task.promptKinds.includes('ear')) {
       const steps = scaleInOctave(task.key, pickRandom(task.octaves, random)).map((p) => [p])
       return listenPrompt('scales', steps, task.key, listenHint(task.hint, 'start', task.key.tonic))
@@ -99,6 +104,42 @@ export const scalesExercise: Exercise<ScaleTask> = {
     if (task.promptKinds.includes('ear')) return { kind: 'mode', expected: task.key.mode }
     return { kind: 'key', expected: { letter: task.key.tonic.letter, accidental: task.key.tonic.accidental }, mode: task.key.mode }
   },
+
+  spellQuestion(task) {
+    if (task.spell === 'signature') return { kind: 'spell', target: 'signature', expected: signatureAccidentals(task.key), knownLength: false }
+    const notes = scalePitchClasses(task.key).map(({ letter, accidental }) => ({ letter, accidental }))
+    return { kind: 'spell', target: 'scale', expected: notes, knownLength: true }
+  },
+}
+
+/** "staff" asks the key signature, "name" the notes of the scale, "both" both, as separate tasks. */
+function generateSpelling(filters: ExerciseFilters): ScaleTask[] {
+  const targets: ('scale' | 'signature')[] = []
+  if (includesNamePrompts(filters.prompt)) targets.push('scale')
+  if (includesStaffPrompts(filters.prompt)) targets.push('signature')
+  return selectedKeys(filters.keys, filters.modes).flatMap((key) =>
+    targets.map((spell) => ({
+      id: `scale:${pitchClassId(key.tonic)}:${key.mode}${spell === 'signature' ? ':sig' : ''}`,
+      category: 'scales' as const,
+      key,
+      promptKinds: ['name' as const],
+      clefs: [],
+      octaves: [],
+      hint: false,
+      spell,
+    })),
+  )
+}
+
+const SHARP_ORDER = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
+
+/** The accidentals of a key signature in their written order: F♯ C♯ G♯ …, or B♭ E♭ A♭ … */
+export function signatureAccidentals(key: Key): PitchClass[] {
+  const altered = scalePitchClasses(key).filter((pc) => pc.accidental !== 0)
+  const order = altered.some((pc) => pc.accidental < 0) ? [...SHARP_ORDER].reverse() : SHARP_ORDER
+  return altered
+    .map(({ letter, accidental }) => ({ letter, accidental }))
+    .sort((a, b) => order.indexOf(a.letter) - order.indexOf(b.letter))
 }
 
 /** Octaves in which the whole scale fits the range of a selected clef. */

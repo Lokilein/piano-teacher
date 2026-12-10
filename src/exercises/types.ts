@@ -27,6 +27,8 @@ export interface Task {
   category: Category
   /** Set when the task is named instead of played: the answer buttons to offer. */
   naming?: AnswerOptions
+  /** Set when the notes of the named task are tapped instead of played. */
+  spelling?: boolean
 }
 
 /** What the user sees. The UI renders it, applying the chosen naming system. */
@@ -124,6 +126,8 @@ export interface Exercise<T extends Task = Task> {
   solution(task: T, prompt: Prompt): Solution
   /** Naming without the piano: what is asked and expected for this presentation. */
   question(task: T, prompt: Prompt): Question
+  /** Tapping the notes of a named task; absent where there is nothing to spell. */
+  spellQuestion?(task: T, prompt: Prompt): Question
   /** Naming: the buttons to offer for a whole set of tasks. */
   answerOptions?(tasks: readonly T[], filters: ExerciseFilters): AnswerOptions
 }

@@ -187,6 +187,12 @@ export const chordsExercise: Exercise<ChordTask> = {
     }
   },
 
+  /** The notes from the lowest up: the inversion decides which comes first. */
+  spellQuestion(task) {
+    const expected = nameVoicing(task).map(({ letter, accidental }) => ({ letter, accidental }))
+    return { kind: 'spell', target: 'chord', expected, knownLength: true }
+  },
+
   answerOptions(tasks) {
     const named = tasks.filter((t) => t.kind !== 'degree')
     return {

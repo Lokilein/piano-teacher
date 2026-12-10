@@ -38,7 +38,11 @@ export const SELECTION_LABELS: Record<SelectionMode, string> = {
   problems: 'Nur Problemfälle',
   weighted: 'Gewichteter Zufall',
 }
-export const ANSWER_LABELS: Record<AnswerMode, string> = { play: 'Am Klavier spielen', name: 'Benennen (ohne Klavier)' }
+export const ANSWER_LABELS: Record<AnswerMode, string> = {
+  play: 'Am Klavier spielen',
+  name: 'Benennen (ohne Klavier)',
+  spell: 'Töne antippen (ohne Klavier)',
+}
 export const MODE_LABELS: Record<Mode, string> = { major: 'Dur', minor: 'Moll' }
 export const DIRECTION_LABELS: Record<DirectionFilter, string> = { up: 'Aufwärts', down: 'Abwärts', both: 'Auf- und abwärts' }
 export const PLAY_MODE_LABELS: Record<PlayMode, string> = {

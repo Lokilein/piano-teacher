@@ -169,6 +169,12 @@ export const intervalsExercise: Exercise<IntervalTask> = {
     return { kind: 'interval', expected: task.interval, options: task.naming?.intervals ?? [...INTERVAL_NAMES] }
   },
 
+  /** The note the interval leads to from the start note. */
+  spellQuestion(task) {
+    const { letter, accidental } = transpose({ ...task.start, octave: 4 }, task.interval, task.direction)!
+    return { kind: 'spell', target: 'interval', expected: [{ letter, accidental }], knownLength: true }
+  },
+
   answerOptions(tasks) {
     return { intervals: distinct(tasks.map((t) => t.interval), INTERVAL_NAMES) }
   },

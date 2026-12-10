@@ -1,4 +1,4 @@
-import { isEarTaskId, isNamingTaskId } from '@/exercises'
+import { type AnswerMode, answerModeOfTaskId, isEarTaskId } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 
 export function median(values: readonly number[]): number | null {
@@ -51,7 +51,7 @@ export function isProblem(stats: TaskStats | undefined): boolean {
  * Classifies tasks of one category. The slow threshold is computed from the
  * medians of all tasks with enough data in that category, so the comparison
  * stays within the category (notes with notes, chords with chords), and within
- * named or played tasks.
+ * one way of answering (played, named, spelled).
  */
 export function analyzeCategory(
   attempts: readonly AttemptRecord[],
@@ -70,19 +70,19 @@ export function analyzeCategory(
     raw.set(taskId, { median: median(times), timed, recentErrors, ear: isEarTaskId(taskId) })
   }
 
-  // Tapping a name and finding keys take different times: each is compared only with its own kind.
-  const thresholds = new Map<boolean, number | null>()
-  for (const named of [false, true]) {
+  // Tapping and finding keys take different times: each way of answering is compared only with itself.
+  const thresholds = new Map<AnswerMode, number | null>()
+  for (const mode of ['play', 'name', 'spell'] as const) {
     const reliable = [...raw]
-      .filter(([taskId, r]) => !r.ear && r.timed >= policy.minAttempts && isNamingTaskId(taskId) === named)
+      .filter(([taskId, r]) => !r.ear && r.timed >= policy.minAttempts && answerModeOfTaskId(taskId) === mode)
       .map(([, r]) => r.median!)
-    thresholds.set(named, percentile(reliable, policy.slowPercentile))
+    thresholds.set(mode, percentile(reliable, policy.slowPercentile))
   }
 
   const result = new Map<string, TaskStats>()
   for (const [taskId, r] of raw) {
     const reasons: ProblemReason[] = []
-    const threshold = thresholds.get(isNamingTaskId(taskId))!
+    const threshold = thresholds.get(answerModeOfTaskId(taskId))!
     if (r.timed < policy.minAttempts) reasons.push('noData')
     else if (!r.ear && threshold !== null && r.median! > threshold) reasons.push('slow')
     if (r.recentErrors) reasons.push('errors')

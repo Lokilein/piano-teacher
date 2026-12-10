@@ -299,7 +299,7 @@ export class PracticeSession {
       phase: 'running',
       task,
       prompt,
-      question: task.naming ? exercise.question(task, prompt) : null,
+      question: task.spelling ? exercise.spellQuestion!(task, prompt) : task.naming ? exercise.question(task, prompt) : null,
       errors: 0,
       showingError: false,
       result: null,

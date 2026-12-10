@@ -38,6 +38,8 @@ const letter = ref<Letter | null>(null)
 const quality = ref<ChordQuality | null>(null)
 const inversion = ref<Inversion | null>(null)
 const degree = ref<Degree | null>(null)
+/** Spelling: the notes tapped so far. */
+const tapped = ref<PitchClass[]>([])
 
 const qualities = computed(() => (props.question.kind === 'chord' ? props.question.qualities : []))
 const inversions = computed(() =>
@@ -48,6 +50,7 @@ const degrees = computed(() => (props.question.kind === 'degree' ? props.questio
 /** A new task or a wrong answer starts the choice afresh. */
 function reset() {
   accidental.value = 0
+  tapped.value = []
   letter.value = null
   quality.value = qualities.value.length === 1 ? qualities.value[0] : null
   inversion.value = inversions.value.length === 1 ? inversions.value[0] : null
@@ -70,8 +73,19 @@ const title = computed(() => {
       return 'Welcher Akkord?'
     case 'degree':
       return `Welche Stufe in ${keyName(q.key, settings.naming)}?`
+    case 'spell':
+      return SPELL_TITLES[q.target]
   }
 })
+
+const SPELL_TITLES = {
+  chord: 'Welche Töne? Vom tiefsten aufwärts',
+  scale: 'Welche Töne hat die Tonleiter? Aufwärts',
+  signature: 'Welche Vorzeichen? In ihrer Reihenfolge',
+  interval: 'Welcher Ton?',
+} as const
+
+const tappedNames = computed(() => tapped.value.map((p) => pitchClassName(p, settings.naming)))
 
 const pitchClass = (l: Letter): PitchClass => ({ letter: l, accidental: accidental.value })
 /** In minor keys the German name is written in lower case ("fis-Moll"). */
@@ -87,6 +101,14 @@ const sendsWithLetter = computed(() => {
 })
 
 function chooseLetter(l: Letter) {
+  const q = props.question
+  if (q.kind === 'spell') {
+    tapped.value = [...tapped.value, pitchClass(l)]
+    // The accidental belongs to one note only.
+    accidental.value = 0
+    if (q.knownLength && tapped.value.length === q.expected.length) submit()
+    return
+  }
   letter.value = l
   if (sendsWithLetter.value) submit()
 }
@@ -116,12 +138,14 @@ function submit() {
   else if (q.kind === 'key' && letter.value) emit('answer', { kind: 'key', tonic: pitchClass(letter.value) })
   else if (q.kind === 'chord' && complete.value) {
     emit('answer', { kind: 'chord', root: pitchClass(letter.value!), quality: quality.value!, inversion: inversion.value! })
+  } else if (q.kind === 'spell') {
+    emit('answer', { kind: 'spell', pitchClasses: tapped.value })
   } else if (q.kind === 'degree' && complete.value) {
     emit('answer', { kind: 'degree', degree: degree.value!, inversion: inversion.value! })
   }
 }
 
-const usesLetters = computed(() => ['note', 'key', 'chord'].includes(props.question.kind))
+const usesLetters = computed(() => ['note', 'key', 'chord', 'spell'].includes(props.question.kind))
 const needsCheck = computed(
   () =>
     (props.question.kind === 'chord' && !sendsWithLetter.value) ||
@@ -134,6 +158,14 @@ const needsCheck = computed(
     <div class="title">
       {{ title }}
       <span v-if="errors > 0" class="wrong">Falsch – versuch es noch einmal</span>
+    </div>
+
+    <div v-if="question.kind === 'spell'" class="row tapped" aria-live="polite">
+      <span class="label">Deine Töne</span>
+      <span class="notes">{{ tappedNames.length > 0 ? tappedNames.join(' – ') : '…' }}</span>
+      <button type="button" class="accidental" aria-label="Letzten Ton löschen" :disabled="tapped.length === 0" @click="tapped = tapped.slice(0, -1)">
+        ⌫
+      </button>
     </div>
 
     <template v-if="usesLetters">
@@ -231,6 +263,12 @@ const needsCheck = computed(
       </button>
     </div>
 
+    <div v-if="question.kind === 'spell' && !question.knownLength" class="row">
+      <button type="button" class="primary large check" :disabled="disabled" @click="submit">
+        {{ tapped.length === 0 ? 'Keine Vorzeichen' : 'Prüfen' }}
+      </button>
+    </div>
+
     <div v-if="needsCheck" class="row">
       <button type="button" class="primary large check" :disabled="disabled || !complete" @click="submit">Prüfen</button>
     </div>
@@ -287,6 +325,12 @@ const needsCheck = computed(
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+.tapped .notes {
+  min-width: 12rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  text-align: center;
 }
 .check {
   min-width: 12rem;

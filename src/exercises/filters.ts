@@ -25,8 +25,11 @@ export type ClefFilter = Clef | 'both'
 export type PromptFilter = 'staff' | 'name' | 'both' | 'ear'
 /** Ear training: must the answer be in the octave that was played? */
 export type EarOctave = 'any' | 'exact'
-/** "play": on the piano (or screen keyboard); "name": without the piano, by tapping the name. */
-export type AnswerMode = 'play' | 'name'
+/**
+ * "play": on the piano (or screen keyboard). Without the piano: "name" what is
+ * shown or heard, or "spell" what is named by tapping its notes.
+ */
+export type AnswerMode = 'play' | 'name' | 'spell'
 /** "weighted" = weighted random: slow tasks come more often, fast ones less, but never never. */
 export type SelectionMode = 'random' | 'problems' | 'weighted'
 export type DirectionFilter = Direction | 'both'

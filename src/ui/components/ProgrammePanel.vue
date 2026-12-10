@@ -20,7 +20,8 @@ const selectionOptions = (Object.keys(SELECTION_LABELS) as SelectionMode[]).map(
 
 function partSummary(part: ProgrammePart): string {
   // Naming always shows the notes (or plays them); a name alone would be the answer.
-  const prompt = answer.value === 'name' && part.filters.prompt !== 'ear' ? 'staff' : part.filters.prompt
+  const prompt =
+    answer.value === 'spell' ? 'name' : answer.value === 'name' && part.filters.prompt !== 'ear' ? 'staff' : part.filters.prompt
   return `${PROMPT_LABELS[part.category][prompt]} · ${keysSummary(part.filters, settings.naming)}`
 }
 
@@ -46,7 +47,10 @@ async function customise(part: ProgrammePart) {
     </ul>
     <h3>Antwort</h3>
     <ChoiceChips v-model="answer" :options="answerOptions" />
-    <p class="hint">Ohne Klavier benennst du, was du siehst oder hörst, statt es zu spielen.</p>
+    <p class="hint">
+      Ohne Klavier benennst du, was du siehst oder hörst, oder tippst die Töne eines Namens an. Beim Antippen entfallen
+      einzelne Töne (Kategorie Tasten).
+    </p>
     <h3>Auswahl</h3>
     <ChoiceChips v-model="selection" :options="selectionOptions" />
     <p class="hint">

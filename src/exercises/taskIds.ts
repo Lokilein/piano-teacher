@@ -22,7 +22,7 @@ import {
 } from '@/theory'
 import type { PlayMode } from './filters'
 import { EAR_PREFIX, isEarTaskId } from './types'
-import { isNamingTaskId, withoutNamingPrefix } from './naming'
+import { answerModeOfTaskId, withoutNamingPrefix } from './naming'
 
 /**
  * What a stored task ID stands for. The statistics only keep IDs, so they are
@@ -35,11 +35,14 @@ export type TaskDescription = TaskKind & {
   reference?: boolean
   /** Named without the piano instead of played. */
   named?: boolean
+  /** Its notes were tapped without the piano. */
+  spelled?: boolean
 }
 
 type TaskKind =
   | { category: 'notes'; pitchClass: PitchClass; pitch?: Pitch; clef?: Clef }
-  | { category: 'scales'; key: Key }
+  /** `signature`: its accidentals were asked, not its notes. */
+  | { category: 'scales'; key: Key; signature?: boolean }
   | {
       category: 'chords'
       root: PitchClass
@@ -62,9 +65,10 @@ type TaskKind =
 
 /** Null for IDs of an unknown format, e.g. from a later app version in an imported backup. */
 export function parseTaskId(id: string): TaskDescription | null {
-  if (isNamingTaskId(id)) {
+  const mode = answerModeOfTaskId(id)
+  if (mode !== 'play') {
     const task = parseTaskId(withoutNamingPrefix(id))
-    return task && { ...task, named: true }
+    return task && { ...task, ...(mode === 'name' ? { named: true } : { spelled: true }) }
   }
   try {
     if (!isEarTaskId(id)) return parse(id.split(':'))
@@ -92,8 +96,10 @@ function parse(parts: string[]): TaskKind | null {
       const pitch = parsePitch(rest[0])
       return { category: 'notes', pitchClass: pitch, pitch, clef: clef(rest[1]) }
     }
-    case 'scale':
-      return { category: 'scales', key: parseKeyId(`${rest[0]}:${rest[1]}`) }
+    case 'scale': {
+      const key = parseKeyId(`${rest[0]}:${rest[1]}`)
+      return rest[2] === 'sig' ? { category: 'scales', key, signature: true } : { category: 'scales', key }
+    }
     case 'chord': {
       if (rest[2]?.startsWith('deg')) return parseDegreeChord(rest)
       const [root, quality, inv, lowest, clefId] = rest

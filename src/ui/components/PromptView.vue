@@ -22,9 +22,12 @@ const HINT_ROLES: Record<Category, Record<'start' | 'lowest' | 'reference', stri
 }
 
 const props = withDefaults(
-  /** `hideNames`: when the task is to name the notes, the names must not be shown. */
-  defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean; hideNames?: boolean }>(),
-  { playing: false, hideNames: false },
+  /**
+   * `hideNames`: when the task is to name the notes, the names must not be shown.
+   * `hideSub`: the small line would describe the wrong task (tapping a key's accidentals).
+   */
+  defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean; hideNames?: boolean; hideSub?: boolean }>(),
+  { playing: false, hideNames: false, hideSub: false },
 )
 defineEmits<{ listen: [] }>()
 const { settings } = useSettingsStore()
@@ -88,7 +91,7 @@ const text = computed<{ main: string; sub?: string } | null>(() => {
     </div>
     <div v-else-if="text" class="text">
       <div class="text-prompt" :class="{ listen: prompt.kind === 'listen' }">{{ text.main }}</div>
-      <div v-if="text.sub" class="sub">{{ text.sub }}</div>
+      <div v-if="text.sub && !hideSub" class="sub">{{ text.sub }}</div>
       <button v-if="prompt.kind === 'listen'" class="listen-again large" :disabled="playing" @click="$emit('listen')">
         {{ playing ? '♪ Spielt …' : '▶ Nochmal anhören' }}
       </button>
