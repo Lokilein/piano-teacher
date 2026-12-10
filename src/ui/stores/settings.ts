@@ -17,8 +17,6 @@ export interface AppSettings {
   errorWindow: number
   /** Result page after every task; off = short green flash and straight on. */
   showResult: boolean
-  /** Category trends use only random-mode attempts by default (problem mode skews them). */
-  trendsRandomOnly: boolean
   /** Play the solution (and my own answer) as soon as the result page appears. */
   autoPlaySolution: boolean
   /** The keys last chosen in the learning path on the start page. */
@@ -42,7 +40,6 @@ const DEFAULTS: AppSettings = {
   midiInputId: null,
   problemWindow: DEFAULT_PROBLEM_POLICY.window,
   errorWindow: DEFAULT_PROBLEM_POLICY.errorWindow,
-  trendsRandomOnly: true,
   autoPlaySolution: true,
   pathKeyIds: ['C:major'],
   volume: 100,
@@ -57,9 +54,12 @@ export const useSettingsStore = defineStore('settings', () => {
   const loaded = ref(false)
 
   async function load() {
-    const stored = await storage.settings.get<Partial<AppSettings> & { pathKeyId?: string }>(STORAGE_KEY)
-    // Before several keys could be chosen, only one was stored.
-    const { pathKeyId, ...rest } = stored ?? {}
+    const stored = await storage.settings.get<Partial<AppSettings> & { pathKeyId?: string; trendsRandomOnly?: boolean }>(
+      STORAGE_KEY,
+    )
+    // Before several keys could be chosen, only one was stored. The random-only filter
+    // of the trends is gone: they compare every task with itself now.
+    const { pathKeyId, trendsRandomOnly: _, ...rest } = stored ?? {}
     settings.value = { ...DEFAULTS, ...(pathKeyId ? { pathKeyIds: [pathKeyId] } : {}), ...rest }
     loaded.value = true
   }

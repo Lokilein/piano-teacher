@@ -4,13 +4,12 @@ import { type Category, CATEGORIES } from '@/exercises'
 import {
   analyzeCategory,
   categoryOverview,
-  dailyMedians,
+  dailyChanges,
+  MIN_REFERENCE_ATTEMPTS,
   earOnly,
   evaluateTasks,
   hitRate,
   keyHeat,
-  median,
-  onlyRandom,
   practiceDays,
   slowestTasks,
   withoutEar,
@@ -43,12 +42,8 @@ const ofCategoryAll = computed(() => (attempts.value ?? []).filter((a) => a.cate
 /** Times only come from reading tasks; ear training is right or wrong and shown on its own. */
 const ofCategory = computed(() => withoutEar(ofCategoryAll.value))
 const heard = computed(() => earOnly(ofCategoryAll.value))
-/** Category-wide figures may leave out problem-case practice, which picks slow tasks on purpose. */
-const forTrends = (list: readonly AttemptRecord[]) => (settings.trendsRandomOnly ? onlyRandom(list) : list)
 
-const overviews = computed(() =>
-  CATEGORIES.map((c) => categoryOverview(c, attempts.value ?? [], today, settings.trendsRandomOnly)),
-)
+const overviews = computed(() => CATEGORIES.map((c) => categoryOverview(c, attempts.value ?? [], today)))
 const today = localDay(new Date())
 /** Today is always selectable, even before practising; earlier days only if practised. */
 const days = computed(() => [today, ...practiceDays(ofCategoryAll.value).reverse().filter((d) => d !== today)])
@@ -59,11 +54,7 @@ watch(attempts, (list) => {
   if (Math.max(...counts) > 0) category.value = CATEGORIES[counts.indexOf(Math.max(...counts))]
 })
 
-const trend = computed(() => {
-  const list = forTrends(ofCategory.value)
-  const timed = list.filter((a) => !a.gaveUp && a.timeMs !== null).map((a) => a.timeMs!)
-  return { days: dailyMedians(list), overall: median(timed) }
-})
+const trend = computed(() => dailyChanges(ofCategory.value))
 
 const tasks = computed(() => evaluateTasks(ofCategory.value, day.value))
 const onDay = computed(() => tasks.value.filter((t) => t.day !== null))
@@ -107,10 +98,6 @@ const dayLabel = computed(() => formatDay(day.value))
             <option v-for="d in days" :key="d" :value="d">{{ formatDay(d) }}</option>
           </select>
         </label>
-        <label class="check">
-          <input v-model="settings.trendsRandomOnly" type="checkbox" />
-          Kategorie-Werte nur aus dem Zufallsmodus
-        </label>
       </div>
 
       <div class="tiles">
@@ -127,9 +114,12 @@ const dayLabel = computed(() => formatDay(day.value))
       <template v-if="ofCategory.length > 0">
         <div class="row">
           <section class="card wide">
-            <h3>{{ CATEGORY_LABELS[category] }}: Median je Übungstag</h3>
-            <TrendChart v-if="trend.days.length > 0" :days="trend.days" :overall="trend.overall" />
-            <p v-else class="muted">Keine Zeiten aus dem Zufallsmodus. Schalte oben den Filter aus, um alle Versuche zu sehen.</p>
+            <h3>{{ CATEGORY_LABELS[category] }}: Tempo je Übungstag</h3>
+            <TrendChart v-if="trend.length > 0" :days="trend" />
+            <p v-else class="muted">
+              Noch kein Vergleich: Eine Aufgabe braucht erst {{ MIN_REFERENCE_ATTEMPTS }} gelöste Versuche, bevor sich andere
+              Tage mit ihr vergleichen lassen.
+            </p>
           </section>
           <section class="card">
             <h3>Langsamste Aufgaben</h3>

@@ -8,11 +8,11 @@ import Sparkline from './Sparkline.vue'
 const props = defineProps<{ overview: CategoryOverview; selected: boolean }>()
 defineEmits<{ select: [] }>()
 
-const TODAY_TEXT: Record<TodayStatus, string> = {
-  timed: 'Median heute',
+/** Why there is no comparison today; with one, the direction says it. */
+const TODAY_TEXT: Record<Exclude<TodayStatus, 'compared'>, string> = {
   notPractised: 'Heute noch nicht geübt',
-  notRandom: 'Heute nicht im Zufallsmodus',
   untimed: 'Heute ohne gemessene Zeit',
+  noReference: 'Heute nur neue Aufgaben, noch kein Vergleich',
 }
 
 /** Faster is better: a negative change is shown as an improvement. */
@@ -21,24 +21,31 @@ const direction = computed(() => {
   if (change === null || Math.round(change * 100) === 0) return 'same'
   return change < 0 ? 'faster' : 'slower'
 })
+
+const DIRECTION_TEXT = { faster: 'heute schneller als üblich', slower: 'heute langsamer als üblich', same: 'heute wie üblich' }
+const ARROW = { faster: '▼', slower: '▲', same: '●' }
+
+const medians = computed(() => {
+  const { medianToday, medianOverall } = props.overview
+  const overall = `gesamt ${formatSeconds(medianOverall)}`
+  return medianToday === null ? `Median ${overall}` : `Median heute ${formatSeconds(medianToday)} · ${overall}`
+})
 </script>
 
 <template>
   <button type="button" class="tile" :class="{ selected }" :aria-pressed="selected" @click="$emit('select')">
     <span class="label">{{ CATEGORY_LABELS[overview.category] }}</span>
     <template v-if="overview.hasData">
-      <span class="value">{{ formatSeconds(overview.medianToday) }}</span>
-      <span class="sub">
-        {{ TODAY_TEXT[overview.today] }} · gesamt
-        {{ formatSeconds(overview.medianOverall) }}
-      </span>
+      <template v-if="overview.today === 'compared'">
+        <span class="value" :class="direction">{{ ARROW[direction] }} {{ formatChange(overview.change) }}</span>
+        <span class="sub">{{ DIRECTION_TEXT[direction] }}</span>
+      </template>
+      <template v-else>
+        <span class="value">–</span>
+        <span class="sub">{{ TODAY_TEXT[overview.today] }}</span>
+      </template>
       <span class="bottom">
-        <span v-if="overview.medianToday === null" class="delta"></span>
-        <span v-else class="delta" :class="direction">
-          <template v-if="direction === 'faster'">▼ {{ formatChange(overview.change) }} schneller</template>
-          <template v-else-if="direction === 'slower'">▲ {{ formatChange(overview.change) }} langsamer</template>
-          <template v-else>● wie gesamt</template>
-        </span>
+        <span class="medians">{{ medians }}</span>
         <Sparkline :values="overview.trend" />
       </span>
     </template>
@@ -85,17 +92,15 @@ const direction = computed(() => {
   gap: 0.25rem 0.5rem;
   margin-top: auto;
 }
-.delta {
-  white-space: nowrap;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-.delta.faster {
+.value.faster {
   color: #006c10;
 }
-.delta.slower {
+.value.slower {
   color: var(--error);
+}
+.medians {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .ear {
   font-size: 0.85rem;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AttemptRecord } from '@/storage'
-import { categoryOverview, dailyMedians, earOnly, evaluateTasks, hitRate, keyHeat, onlyRandom, practiceDays, slowestTasks, withoutEar } from './evaluation'
+import { categoryOverview, dailyChanges, earOnly, evaluateTasks, hitRate, keyHeat, practiceDays, slowestTasks, withoutEar } from './evaluation'
 
 let at = 0
 function attempt(day: string, taskId: string, timeMs: number | null, extra: Partial<AttemptRecord> = {}): AttemptRecord {
@@ -33,44 +33,59 @@ const notes = attempts.filter((a) => a.category === 'notes')
 describe('evaluation', () => {
   it('uses practice days only, skipping days without practice', () => {
     expect(practiceDays(attempts)).toEqual(['2026-11-01', '2026-11-20'])
-    expect(dailyMedians(notes)).toEqual([
-      { day: '2026-11-01', median: 2000, count: 3 },
-      { day: '2026-11-20', median: 800, count: 3 },
+  })
+
+  it('compares each day with the usual time of every task', () => {
+    // Only C4 has three timed attempts (median 1000); the other tasks have no usual time yet.
+    expect(dailyChanges(notes)).toEqual([
+      { day: '2026-11-01', change: 1, count: 2 },
+      { day: '2026-11-20', change: -0.5, count: 1 },
     ])
   })
 
-  it('can leave out attempts from problem-case practice', () => {
-    expect(onlyRandom(notes)).toHaveLength(6)
+  it('does not make a day of slow tasks look slow', () => {
+    const fast = (day: string, ms: number) => attempt(day, 'note:C4:treble', ms)
+    const slow = (day: string, ms: number) => attempt(day, 'note:F#5:treble', ms)
+    const random = [...Array(10)].map(() => fast('2026-12-01', 1000)).concat([...Array(4)].map(() => slow('2026-12-01', 4000)))
+    // Problem cases: mostly the slow task, and it went faster than usual.
+    const problems = [fast('2026-12-02', 1000), fast('2026-12-02', 1000)].concat([...Array(3)].map(() => slow('2026-12-02', 3000)))
+    const [first, second] = dailyChanges([...random, ...problems])
+    expect(first.change).toBe(0)
+    expect(second.change).toBeCloseTo(-0.25, 5)
   })
 
-  it('summarises a category: today against overall', () => {
+  it('summarises a category: today against usual', () => {
     const overview = categoryOverview('notes', attempts, '2026-11-20')
-    expect(overview).toMatchObject({ hasData: true, medianToday: 800, medianOverall: 1100, trend: [2000, 800] })
-    expect(overview.change).toBeCloseTo(-0.2727, 3)
-    expect(categoryOverview('scales', attempts, '2026-11-20')).toMatchObject({ hasData: false, medianToday: null, change: null, trend: [] })
+    expect(overview).toMatchObject({
+      hasData: true,
+      today: 'compared',
+      change: -0.5,
+      medianToday: 800,
+      medianOverall: 1100,
+      trend: [1, -0.5],
+    })
+    expect(categoryOverview('scales', attempts, '2026-11-20')).toMatchObject({ hasData: false, today: 'notPractised', change: null, trend: [] })
   })
 
   it('shows today as not practised instead of falling back to the latest practice day', () => {
     const overview = categoryOverview('notes', attempts, '2026-11-22')
-    expect(overview).toMatchObject({ hasData: true, medianToday: null, change: null, medianOverall: 1100, trend: [2000, 800] })
+    expect(overview).toMatchObject({ hasData: true, today: 'notPractised', change: null, medianToday: null, medianOverall: 1100 })
   })
 
-  it('tells why today has no median although I practised', () => {
+  it('counts problem-case practice like any other', () => {
     const today = '2026-11-25'
     const problemsOnly = [...attempts, attempt(today, 'note:C4:treble', 900, { selection: 'problems' })]
-    expect(categoryOverview('notes', problemsOnly, today, true)).toMatchObject({ medianToday: null, today: 'notRandom' })
-    expect(categoryOverview('notes', problemsOnly, today, false)).toMatchObject({ medianToday: 900, today: 'timed' })
-
-    const gaveUpOnly = [...attempts, attempt(today, 'note:C4:treble', null)]
-    expect(categoryOverview('notes', gaveUpOnly, today, true).today).toBe('untimed')
-    const earOnlyToday = [...attempts, attempt(today, 'ear:note:C:ref', null, { category: 'notes', gaveUp: false })]
-    expect(categoryOverview('notes', earOnlyToday, today, true).today).toBe('untimed')
-
-    expect(categoryOverview('notes', attempts, today, true).today).toBe('notPractised')
+    expect(categoryOverview('notes', problemsOnly, today)).toMatchObject({ today: 'compared', medianToday: 900 })
   })
 
-  it('leaves problem-case practice out of the tile times on request', () => {
-    expect(categoryOverview('notes', attempts, '2026-11-20', true).medianToday).toBe(650)
+  it('tells why today has no comparison although I practised', () => {
+    const today = '2026-11-25'
+    const gaveUpOnly = [...attempts, attempt(today, 'note:C4:treble', null)]
+    expect(categoryOverview('notes', gaveUpOnly, today).today).toBe('untimed')
+    const earOnlyToday = [...attempts, attempt(today, 'ear:note:C:ref', null, { category: 'notes', gaveUp: false })]
+    expect(categoryOverview('notes', earOnlyToday, today).today).toBe('untimed')
+    const newTaskOnly = [...attempts, attempt(today, 'note:E4:treble', 900)]
+    expect(categoryOverview('notes', newTaskOnly, today)).toMatchObject({ today: 'noReference', change: null, medianToday: 900 })
   })
 
   it('evaluates tasks with median, 70th percentile and error rate, sorted by change', () => {

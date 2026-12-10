@@ -26,8 +26,8 @@ export async function start(page: Page) {
 
 export const completed = (page: Page) => page.locator('.stat', { hasText: 'Erledigt' })
 
-/** Restricts the "Tasten" exercise to the single task middle C. */
-export async function startMiddleCOnly(page: Page) {
+/** Restricts the "Tasten" exercise to the single task middle C; optionally with another selection mode. */
+export async function startMiddleCOnly(page: Page, selection?: string) {
   await page.goto('/#/practice/notes')
   await openRow(page, 'Abfrageart')
   await page.getByRole('radio', { name: 'Als Note' }).click()
@@ -39,6 +39,7 @@ export async function startMiddleCOnly(page: Page) {
   await low.selectOption({ label: 'C4' })
   await high.selectOption({ label: 'C4' })
   await expect(page.getByText('1 Aufgabe', { exact: true })).toBeVisible()
+  if (selection) await choose(page, 'Auswahl', selection)
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.locator('.staff svg')).toBeVisible()
 }
