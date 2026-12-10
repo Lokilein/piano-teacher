@@ -21,7 +21,7 @@ const selectionOptions = (Object.keys(SELECTION_LABELS) as SelectionMode[]).map(
 function partSummary(part: ProgrammePart): string {
   // Naming always shows the notes (or plays them); a name alone would be the answer.
   const prompt =
-    answer.value === 'spell' ? 'name' : answer.value === 'name' && part.filters.prompt !== 'ear' ? 'staff' : part.filters.prompt
+    answer.value === 'spell' && part.filters.prompt !== 'ear' ? 'name' : answer.value === 'name' && part.filters.prompt !== 'ear' ? 'staff' : part.filters.prompt
   return `${PROMPT_LABELS[part.category][prompt]} · ${keysSummary(part.filters, settings.naming)}`
 }
 

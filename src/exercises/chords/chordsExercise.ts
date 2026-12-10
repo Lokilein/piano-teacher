@@ -187,10 +187,11 @@ export const chordsExercise: Exercise<ChordTask> = {
     }
   },
 
-  /** The notes from the lowest up: the inversion decides which comes first. */
-  spellQuestion(task) {
-    const expected = nameVoicing(task).map(({ letter, accidental }) => ({ letter, accidental }))
-    return { kind: 'spell', target: 'chord', expected, knownLength: true }
+  /** The notes from the lowest up: the inversion decides which comes first. By ear: the notes heard. */
+  spellQuestion(task, prompt) {
+    const expected = shownVoicing(task, prompt).map(({ letter, accidental }) => ({ letter, accidental }))
+    if (task.kind !== 'ear') return { kind: 'spell', target: 'chord', expected, knownLength: true }
+    return { kind: 'spell', target: 'chord', expected, knownLength: true, heard: true, enharmonic: !task.hint }
   },
 
   answerOptions(tasks) {

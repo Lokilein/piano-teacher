@@ -16,20 +16,26 @@ import { type Exercise, type Task, EAR_PREFIX } from './types'
  * Practising without the piano, in two directions: naming what is shown or heard
  * ("name"), and tapping the notes of what is named ("spell": D major, 2nd
  * inversion → A D F♯). Both are different skills from playing, so their tasks
- * get IDs of their own ("name:…", by ear "ear:name:…", and "spell:…").
+ * get IDs of their own ("name:…", "spell:…"; by ear "ear:name:…" and the
+ * dictation "ear:spell:…").
  */
 export const NAME_PREFIX = 'name:'
 export const SPELL_PREFIX = 'spell:'
 
 /** How a stored task was answered, read from its ID. */
 export function answerModeOfTaskId(id: string): AnswerMode {
-  if (id.startsWith(SPELL_PREFIX)) return 'spell'
+  if (id.startsWith(SPELL_PREFIX) || id.startsWith(EAR_PREFIX + SPELL_PREFIX)) return 'spell'
   return isNamingTaskId(id) ? 'name' : 'play'
 }
 
 /** "ear:chord:…" → "ear:name:chord:…", "chord:…" → "name:chord:…". */
 export function namingTaskId(id: string): string {
-  return id.startsWith(EAR_PREFIX) ? EAR_PREFIX + NAME_PREFIX + id.slice(EAR_PREFIX.length) : NAME_PREFIX + id
+  return withAnswerPrefix(id, NAME_PREFIX)
+}
+
+/** The ear prefix stays in front, so heard tasks are still recognised as ear training. */
+function withAnswerPrefix(id: string, prefix: string): string {
+  return id.startsWith(EAR_PREFIX) ? EAR_PREFIX + prefix + id.slice(EAR_PREFIX.length) : prefix + id
 }
 
 export function isNamingTaskId(id: string): boolean {
@@ -38,9 +44,10 @@ export function isNamingTaskId(id: string): boolean {
 
 /** The play-mode ID a named or spelled task was derived from, e.g. for reading it back. */
 export function withoutNamingPrefix(id: string): string {
-  if (id.startsWith(SPELL_PREFIX)) return id.slice(SPELL_PREFIX.length)
-  if (id.startsWith(NAME_PREFIX)) return id.slice(NAME_PREFIX.length)
-  if (id.startsWith(EAR_PREFIX + NAME_PREFIX)) return EAR_PREFIX + id.slice(EAR_PREFIX.length + NAME_PREFIX.length)
+  for (const prefix of [NAME_PREFIX, SPELL_PREFIX]) {
+    if (id.startsWith(prefix)) return id.slice(prefix.length)
+    if (id.startsWith(EAR_PREFIX + prefix)) return EAR_PREFIX + id.slice(EAR_PREFIX.length + prefix.length)
+  }
   return id
 }
 
@@ -77,8 +84,10 @@ export type Question =
    * Tapping the notes of what is named, in order. `knownLength`: the number of notes
    * follows from the task (a triad has three), so the answer is checked once it is
    * complete; a key's accidentals are checked on request, as their number is the question.
+   * `heard`: a dictation. Without a hint note there is no spelling to go by, so
+   * then any spelling counts (`enharmonic`).
    */
-  | { kind: 'spell'; target: SpellTarget; expected: PitchClass[]; knownLength: boolean }
+  | { kind: 'spell'; target: SpellTarget; expected: PitchClass[]; knownLength: boolean; heard?: boolean; enharmonic?: boolean }
 
 export type SpellTarget = 'chord' | 'scale' | 'signature' | 'interval'
 
@@ -118,7 +127,7 @@ export function isCorrectAnswer(question: Question, answer: Answer): boolean {
       return (
         answer.kind === 'spell' &&
         answer.pitchClasses.length === question.expected.length &&
-        answer.pitchClasses.every((p, i) => samePitchClass(p, question.expected[i]))
+        answer.pitchClasses.every((p, i) => sameNote(p, question.expected[i], question.enharmonic ?? false))
       )
   }
 }
@@ -137,9 +146,9 @@ export function generateTasks<T extends Task>(exercise: Exercise<T>, filters: Ex
   if (filters.answer === 'spell') {
     // Only tasks with notes to spell; a single note's name would just be repeated.
     if (!exercise.spellQuestion) return []
-    // What is spelled is shown by name. For scales "staff" chooses their key signature instead.
-    const prompt: PromptFilter = exercise.category === 'scales' && filters.prompt !== 'ear' ? filters.prompt : 'name'
-    return exercise.generate({ ...filters, prompt }).map((task) => ({ ...task, id: SPELL_PREFIX + task.id, spelling: true }))
+    // What is spelled is shown by name, or heard as a dictation. For scales "staff" chooses their key signature.
+    const prompt: PromptFilter = filters.prompt === 'ear' || exercise.category === 'scales' ? filters.prompt : 'name'
+    return exercise.generate({ ...filters, prompt }).map((task) => ({ ...task, id: withAnswerPrefix(task.id, SPELL_PREFIX), spelling: true }))
   }
   if (filters.answer !== 'name') return exercise.generate(filters)
   const tasks = exercise.generate({ ...filters, prompt: namingPrompt(filters.prompt) })

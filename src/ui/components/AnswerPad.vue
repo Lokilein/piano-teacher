@@ -74,7 +74,7 @@ const title = computed(() => {
     case 'degree':
       return `Welche Stufe in ${keyName(q.key, settings.naming)}?`
     case 'spell':
-      return SPELL_TITLES[q.target]
+      return q.heard ? HEARD_TITLES[q.target] : SPELL_TITLES[q.target]
   }
 })
 
@@ -83,6 +83,14 @@ const SPELL_TITLES = {
   scale: 'Welche Töne hat die Tonleiter? Aufwärts',
   signature: 'Welche Vorzeichen? In ihrer Reihenfolge',
   interval: 'Welcher Ton?',
+} as const
+
+/** Dictation: what was heard is written down. */
+const HEARD_TITLES = {
+  chord: 'Welche Töne hörst du? Vom tiefsten aufwärts',
+  scale: 'Welche Tonleiter hörst du? Ihre Töne aufwärts',
+  signature: 'Welche Vorzeichen?',
+  interval: 'Welche Töne hörst du? Der Reihe nach, zusammen von unten',
 } as const
 
 const tappedNames = computed(() => tapped.value.map((p) => pitchClassName(p, settings.naming)))

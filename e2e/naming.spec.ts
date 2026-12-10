@@ -130,3 +130,22 @@ test('single notes cannot be spelled', async ({ page }) => {
   await openRow(page, 'Antwort')
   await expect(page.getByRole('radio', { name: 'Töne antippen (ohne Klavier)' })).toHaveCount(0)
 })
+
+test('writes down a heard chord as a dictation', async ({ page }) => {
+  await page.goto('/#/practice/chords')
+  await choose(page, 'Antwort', 'Töne antippen (ohne Klavier)')
+  await choose(page, 'Abfrageart', 'Hören (Diktat)')
+  await choose(page, 'Tonarten', 'Ausgewählte Tonarten')
+  await toggleChip(page, 'Umkehrungen', 'Grundstellung')
+  await page.getByRole('checkbox', { name: '1. Umkehrung', exact: true }).click()
+  await expectTaskCount(page, 1)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+
+  // C major, 2nd inversion, heard: G – C – E. A wrong answer counts and the chord is played again.
+  const pad = page.locator('.answer-pad')
+  await expect(pad).toContainText('Welche Töne hörst du?')
+  for (const name of ['C', 'E', 'G']) await pad.getByRole('button', { name, exact: true }).click()
+  await expect(pad.locator('.wrong')).toBeVisible()
+  for (const name of ['G', 'C', 'E']) await pad.getByRole('button', { name, exact: true }).click()
+  await expect(page.locator('.result')).toBeVisible()
+})

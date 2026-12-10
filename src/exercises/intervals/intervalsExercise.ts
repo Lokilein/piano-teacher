@@ -169,8 +169,12 @@ export const intervalsExercise: Exercise<IntervalTask> = {
     return { kind: 'interval', expected: task.interval, options: task.naming?.intervals ?? [...INTERVAL_NAMES] }
   },
 
-  /** The note the interval leads to from the start note. */
-  spellQuestion(task) {
+  /** The note the interval leads to from the start note. By ear: both notes as heard (together: from below). */
+  spellQuestion(task, prompt) {
+    if (task.kind === 'ear') {
+      const expected = listenedSteps(prompt).flat().map(({ letter, accidental }) => ({ letter, accidental }))
+      return { kind: 'spell', target: 'interval', expected, knownLength: true, heard: true, enharmonic: !task.hint }
+    }
     const { letter, accidental } = transpose({ ...task.start, octave: 4 }, task.interval, task.direction)!
     return { kind: 'spell', target: 'interval', expected: [{ letter, accidental }], knownLength: true }
   },

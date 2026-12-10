@@ -106,6 +106,11 @@ export const scalesExercise: Exercise<ScaleTask> = {
   },
 
   spellQuestion(task) {
+    if (task.promptKinds.includes('ear')) {
+      // The seven notes upwards; the octave at the end is not tapped again.
+      const notes = scalePitchClasses(task.key).map(({ letter, accidental }) => ({ letter, accidental }))
+      return { kind: 'spell', target: 'scale', expected: notes, knownLength: true, heard: true, enharmonic: !task.hint }
+    }
     if (task.spell === 'signature') return { kind: 'spell', target: 'signature', expected: signatureAccidentals(task.key), knownLength: false }
     const notes = scalePitchClasses(task.key).map(({ letter, accidental }) => ({ letter, accidental }))
     return { kind: 'spell', target: 'scale', expected: notes, knownLength: true }

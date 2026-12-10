@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parsePitchClass } from '@/theory'
 import { type ExerciseFilters, type Task, BASE_FILTERS, exerciseFor, parseTaskId, tasksFor } from './index'
-import { isCorrectAnswer, isNamingTaskId, namingTaskId } from './naming'
+import { answerModeOfTaskId, isCorrectAnswer, isNamingTaskId, namingTaskId } from './naming'
 
 const naming = (changes: Partial<ExerciseFilters>): ExerciseFilters => ({ ...BASE_FILTERS, answer: 'name', ...changes })
 const only = (keyId: string) => ({ kind: 'single', keyId }) as const
@@ -178,5 +178,50 @@ describe('spelling: tapping the notes of what is named', () => {
   it('reads spelled tasks back', () => {
     expect(parseTaskId('spell:scale:Eb:major:sig')).toMatchObject({ category: 'scales', spelled: true, signature: true })
     expect(parseTaskId('spell:chord:D:major:inv2')).toMatchObject({ category: 'chords', spelled: true, inversion: 2 })
+  })
+})
+
+describe('dictation: tapping the notes heard', () => {
+  const dictation = (changes: Partial<ExerciseFilters>): ExerciseFilters => ({ ...BASE_FILTERS, answer: 'spell', prompt: 'ear', ...changes })
+  const heard = (task: Task) => {
+    const exercise = exerciseFor(task.category)
+    const prompt = exercise.present(task, fixed)
+    return { prompt, question: exercise.spellQuestion!(task, prompt) }
+  }
+  const notes = (...ids: string[]) => ({ kind: 'spell' as const, pitchClasses: ids.map(pc) })
+
+  it('keeps dictation IDs as ear training', () => {
+    const tasks = tasksFor('chords', dictation({ keys: only('D:major'), modes: ['major'], inversions: [1] }))
+    expect(tasks.map((t) => t.id)).toEqual(['ear:spell:chord:D:major:inv1'])
+    expect(parseTaskId(tasks[0].id)).toMatchObject({ ear: true, spelled: true })
+    expect(answerModeOfTaskId(tasks[0].id)).toBe('spell')
+  })
+
+  it('writes down a heard chord from the lowest note, spelled from the hint', () => {
+    const [task] = tasksFor('chords', dictation({ keys: only('D:major'), modes: ['major'], inversions: [1], earHint: true }))
+    const { prompt, question } = heard(task)
+    expect(prompt.kind).toBe('listen')
+    expect(question).toMatchObject({ heard: true, enharmonic: false })
+    expect(isCorrectAnswer(question, notes('F#', 'A', 'D'))).toBe(true)
+    expect(isCorrectAnswer(question, notes('Gb', 'A', 'D'))).toBe(false)
+  })
+
+  it('accepts any spelling without a hint, as a sound has none', () => {
+    const [task] = tasksFor('chords', dictation({ keys: only('D:major'), modes: ['major'], inversions: [1], earHint: false }))
+    expect(isCorrectAnswer(heard(task).question, notes('Gb', 'A', 'D'))).toBe(true)
+    expect(isCorrectAnswer(heard(task).question, notes('A', 'D', 'F#'))).toBe(false)
+  })
+
+  it('writes down both notes of a heard interval in the order played', () => {
+    const tasks = tasksFor('intervals', dictation({ keys: only('C:major'), intervals: ['P5'], direction: 'down', playMode: 'melodic' }))
+    const task = tasks.find((t) => t.id === 'ear:spell:interval:P5:down:G:mel')!
+    expect(isCorrectAnswer(heard(task).question, notes('G', 'C'))).toBe(true)
+    expect(isCorrectAnswer(heard(task).question, notes('C', 'G'))).toBe(false)
+  })
+
+  it('writes down a heard scale upwards', () => {
+    const [task] = tasksFor('scales', dictation({ keys: only('A:minor'), modes: ['minor'] }))
+    expect(task.id).toBe('ear:spell:scale:A:minor')
+    expect(isCorrectAnswer(heard(task).question, notes('A', 'B', 'C', 'D', 'E', 'F', 'G'))).toBe(true)
   })
 })
