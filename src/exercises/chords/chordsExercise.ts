@@ -8,7 +8,11 @@ import {
   type Pitch,
   type PitchClass,
   C_MAJOR,
+  CHORD_QUALITIES,
+  DEGREES,
+  INVERSIONS,
   chordVoicing,
+  clefFor,
   chroma,
   degreeChordKinds,
   diatonicChord,
@@ -34,6 +38,7 @@ import {
 import { anyOctaveOf, chordEvaluator, exactKey } from '../evaluators'
 import { type ChordFunction, type Exercise, type Prompt, type Solution, type Task, EAR_PREFIX, pickRandom } from '../types'
 import { listenHint, listenPrompt, listenedSteps } from '../listening'
+import { distinct } from '../naming'
 
 /**
  * The chords on the selected degrees of each selected key (by default only the
@@ -51,7 +56,8 @@ export type ChordTask = Task & {
 } & (
     | { kind: 'name' }
     | { kind: 'staff'; voicing: Pitch[]; clef: Clef }
-    | { kind: 'degree'; keyId: string; degree: Degree; chordKind: DegreeChordKind }
+    /** Naming: `staff` holds the voicings to show the chord in its key, then its degree is named. */
+    | { kind: 'degree'; keyId: string; degree: Degree; chordKind: DegreeChordKind; staff: { voicing: Pitch[]; clef: Clef }[] }
     /** Ear training: one of the voicings is played; `exact` = only these keys count. */
     | { kind: 'ear'; voicings: Pitch[][]; exact: boolean; hint: boolean; style: ChordStyle }
   )
@@ -86,7 +92,8 @@ export const chordsExercise: Exercise<ChordTask> = {
             const base = { category: 'chords' as const, root, quality, inversion, functions: [] }
             if (!ear && filters.degreePrompts !== 'off') {
               const id = `chord:${keyId(key)}:deg${degree}:${chordKind}:inv${inversion}`
-              add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, chordKind }, fn(degree))
+              const staff = filters.answer === 'name' ? staffVoicings(root, quality, inversion, filters) : []
+              add({ ...base, id, kind: 'degree', keyId: keyId(key), degree, chordKind, staff }, fn(degree))
             }
             if (byName) addNamed(root, quality, inversion, fn(degree))
           }
@@ -127,6 +134,11 @@ export const chordsExercise: Exercise<ChordTask> = {
       case 'staff':
         return { kind: 'staff', clef: task.clef, key: parseKeyId(pickRandom(task.functions, random).keyId), chords: [task.voicing] }
       case 'degree':
+        // Naming: the chord is shown in its key, and its degree is asked.
+        if (task.staff.length > 0) {
+          const { voicing, clef } = pickRandom(task.staff, random)
+          return { kind: 'staff', clef, key: parseKeyId(task.keyId), chords: [voicing] }
+        }
         return { kind: 'chordDegree', key: parseKeyId(task.keyId), degree: task.degree, chordKind: task.chordKind, inversion: task.inversion }
       case 'name':
         return { kind: 'chordName', root: task.root, quality: task.quality, inversion: task.inversion }
@@ -154,8 +166,33 @@ export const chordsExercise: Exercise<ChordTask> = {
     return {
       label: { kind: 'chord', root: task.root, quality: task.quality, inversion: task.inversion, functions },
       chords: [voicing],
-      clef: task.kind === 'staff' ? task.clef : undefined,
+      clef: prompt.kind === 'staff' ? prompt.clef : undefined,
       key: prompt.kind === 'staff' || prompt.kind === 'chordDegree' || prompt.kind === 'listen' ? prompt.key : (functions[0]?.key ?? C_MAJOR),
+    }
+  },
+
+  question(task, prompt) {
+    const inversions = task.naming?.inversions ?? [...INVERSIONS]
+    if (task.kind === 'degree') {
+      const degrees = task.naming?.degrees ?? [...DEGREES]
+      return { kind: 'degree', key: parseKeyId(task.keyId), expected: { degree: task.degree, inversion: task.inversion }, degrees, inversions }
+    }
+    return {
+      kind: 'chord',
+      expected: { root: { letter: task.root.letter, accidental: task.root.accidental }, quality: task.quality, inversion: task.inversion },
+      qualities: task.naming?.qualities ?? [...CHORD_QUALITIES],
+      inversions,
+      // A heard chord has no spelling.
+      enharmonic: prompt.kind === 'listen',
+    }
+  },
+
+  answerOptions(tasks) {
+    const named = tasks.filter((t) => t.kind !== 'degree')
+    return {
+      qualities: distinct(named.map((t) => t.quality), CHORD_QUALITIES),
+      inversions: distinct(tasks.map((t) => t.inversion), INVERSIONS),
+      degrees: distinct(tasks.flatMap((t) => (t.kind === 'degree' ? [t.degree] : [])), DEGREES),
     }
   },
 }
@@ -170,9 +207,19 @@ function voicingsInRange(root: PitchClass, quality: ChordQuality, inversion: Inv
   return result
 }
 
+/** Naming a degree: the chord in the range of the chosen clefs, or around middle C. */
+function staffVoicings(root: PitchClass, quality: ChordQuality, inversion: Inversion, filters: ExerciseFilters) {
+  const inRange = selectedClefs(filters.clef).flatMap((clef) =>
+    voicingsInRange(root, quality, inversion, clef, filters).map((voicing) => ({ voicing, clef })),
+  )
+  if (inRange.length > 0) return inRange
+  const voicing = chordVoicing({ ...root, octave: 4 }, quality, inversion)
+  return [{ voicing, clef: clefFor(voicing) }]
+}
+
 /** The voicing of this presentation: written, heard, or the one shown for a name. */
 function shownVoicing(task: ChordTask, prompt: Prompt): Pitch[] {
-  if (task.kind === 'staff') return task.voicing
+  if (prompt.kind === 'staff') return prompt.chords[0]
   if (task.kind === 'ear') return listenedSteps(prompt)[0]
   return nameVoicing(task)
 }

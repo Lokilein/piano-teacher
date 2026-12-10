@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import type {
+  AnswerMode,
   Category,
   ClefFilter,
   DegreePromptFilter,
@@ -33,6 +34,7 @@ import { storage } from '../services'
 import { useSettingsStore } from '../stores/settings'
 import { plainCopy } from '../plainCopy'
 import {
+  ANSWER_LABELS,
   CHORD_SIZE_LABELS,
   CHORD_STYLE_LABELS,
   CLEF_LABELS,
@@ -63,6 +65,7 @@ const filters = defineModel<ExerciseFilters>({ required: true })
 const { settings } = useSettingsStore()
 
 type SectionId =
+  | 'answer'
   | 'keys'
   | 'modes'
   | 'inversions'
@@ -85,14 +88,14 @@ type SectionId =
 
 /** Which filters apply to which category, in display order. */
 const SECTIONS: Record<Category, SectionId[]> = {
-  notes: ['keys', 'prompt', 'earReference', 'earOctave', 'clef', 'range', 'selection', 'presets'],
-  scales: ['keys', 'modes', 'prompt', 'earHint', 'clef', 'range', 'selection', 'presets'],
+  notes: ['answer', 'keys', 'prompt', 'earReference', 'earOctave', 'clef', 'range', 'selection', 'presets'],
+  scales: ['answer', 'keys', 'modes', 'prompt', 'earHint', 'clef', 'range', 'selection', 'presets'],
   chords: [
-    'keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'chordStyle', 'earOctave', 'earHint',
+    'answer', 'keys', 'modes', 'chordSizes', 'degrees', 'inversions', 'prompt', 'chordStyle', 'earOctave', 'earHint',
     'degreePrompts', 'clef', 'range', 'selection', 'presets',
   ],
   intervals: [
-    'keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'earOctave', 'earHint', 'clef', 'range',
+    'answer', 'keys', 'intervals', 'direction', 'playMode', 'diatonic', 'prompt', 'earOctave', 'earHint', 'clef', 'range',
     'selection', 'presets',
   ],
 }
@@ -105,12 +108,15 @@ const NOT_BY_EAR: SectionId[] = ['degreePrompts']
 const openSection = ref<SectionId | null>(null)
 const toggle = (id: SectionId) => (openSection.value = openSection.value === id ? null : id)
 const byEar = computed(() => filters.value.prompt === 'ear')
+const naming = computed(() => filters.value.answer === 'name')
 /** Chords asked only by degree have no staff and no name prompts. */
 const onlyDegrees = computed(() => props.category === 'chords' && !byEar.value && filters.value.degreePrompts === 'only')
 /** By ear, clef and range set where the notes are played. Scales use the range only by ear. */
-const usesStaff = computed(() => byEar.value || (filters.value.prompt !== 'name' && !onlyDegrees.value))
+const usesStaff = computed(() => byEar.value || naming.value || (filters.value.prompt !== 'name' && !onlyDegrees.value))
 const shows = (id: SectionId) => {
   if (!SECTIONS[props.category].includes(id)) return false
+  // Naming has no octave to play in.
+  if (id === 'earOctave' && naming.value) return false
   if (EAR_ONLY.includes(id)) return byEar.value
   if (NOT_BY_EAR.includes(id)) return !byEar.value
   if (id === 'range' && props.category === 'scales') return byEar.value
@@ -120,7 +126,16 @@ const shows = (id: SectionId) => {
 const options = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
 const clefOptions = options<ClefFilter>(CLEF_LABELS)
-const promptOptions = computed(() => options<PromptFilter>(PROMPT_LABELS[props.category]))
+/** Naming needs something to see or hear: a name prompt would already be the answer. */
+const promptOptions = computed(() =>
+  options<PromptFilter>(PROMPT_LABELS[props.category]).filter((o) => !naming.value || o.value === 'staff' || o.value === 'ear'),
+)
+/** The play settings stay as they are; naming shows "name" and "both" as reading the staff. */
+const promptChoice = computed<PromptFilter>({
+  get: () => (naming.value && filters.value.prompt !== 'ear' ? 'staff' : filters.value.prompt),
+  set: (value) => (filters.value.prompt = value),
+})
+const answerOptions = options<AnswerMode>(ANSWER_LABELS)
 const selectionOptions = options<SelectionMode>(SELECTION_LABELS)
 const modeOptions = options<Mode>(MODE_LABELS)
 const directionOptions = options<DirectionFilter>(DIRECTION_LABELS)
@@ -221,6 +236,20 @@ onMounted(loadPresets)
 
 <template>
   <div class="filters">
+    <FilterSection
+      v-if="shows('answer')"
+      title="Antwort"
+      :summary="ANSWER_LABELS[filters.answer]"
+      :open="openSection === 'answer'"
+      @toggle="toggle('answer')"
+    >
+      <ChoiceChips v-model="filters.answer" :options="answerOptions" />
+      <span class="hint">
+        Ohne Klavier benennst du, was du siehst oder hörst: Noten, Akkorde, Intervalle, Tonarten nach Vorzeichen. Benannte
+        Aufgaben werden getrennt ausgewertet.
+      </span>
+    </FilterSection>
+
     <FilterSection
       v-if="shows('keys')"
       title="Tonarten"
@@ -351,14 +380,17 @@ onMounted(loadPresets)
     <FilterSection
       v-if="shows('prompt')"
       title="Abfrageart"
-      :summary="PROMPT_LABELS[category][filters.prompt]"
+      :summary="PROMPT_LABELS[category][promptChoice]"
       :open="openSection === 'prompt'"
       @toggle="toggle('prompt')"
     >
-      <ChoiceChips v-model="filters.prompt" :options="promptOptions" />
+      <ChoiceChips v-model="promptChoice" :options="promptOptions" />
       <span v-if="byEar" class="hint">
-        Hören: Die Aufgabe wird vorgespielt, du spielst sie nach. Bei einem Fehler hörst du sie noch einmal. Gewertet
-        wird nur richtig oder falsch, nicht die Zeit.
+        Hören: Die Aufgabe wird vorgespielt, du {{ naming ? 'benennst sie' : 'spielst sie nach' }}. Bei einem Fehler
+        hörst du sie noch einmal. Gewertet wird nur richtig oder falsch, nicht die Zeit.
+      </span>
+      <span v-else-if="naming && category === 'scales'" class="hint">
+        Du siehst die Vorzeichen und ob Dur oder Moll, und nennst die Tonart. Nach Gehör: Dur oder Moll?
       </span>
     </FilterSection>
 

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { type Category, type ExerciseFilters, type SelectionMode, programmeById, solutionKeys } from '@/exercises'
+import { type AnswerMode, type Category, type ExerciseFilters, type SelectionMode, programmeById, solutionKeys } from '@/exercises'
 import FilterPanel from '../components/FilterPanel.vue'
 import MixPanel from '../components/MixPanel.vue'
 import ProgrammePanel from '../components/ProgrammePanel.vue'
 import { programmeTitle } from '../programmeText'
 import PianoKeyboard, { type KeyMark } from '../components/PianoKeyboard.vue'
 import PromptView from '../components/PromptView.vue'
+import AnswerPad from '../components/AnswerPad.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import { formatSeconds } from '../format'
 import { CATEGORY_LABELS, type PracticeMode } from '../categories'
@@ -32,10 +33,14 @@ const filters = ref<ExerciseFilters | null>(null)
 const mix = ref<MixSettings | null>(null)
 const allFilters = ref<Record<Category, ExerciseFilters> | null>(null)
 const programmeSelection = ref<SelectionMode>('random')
+const programmeAnswer = ref<AnswerMode>('play')
 
 const taskCount = computed(() => {
   if (programme.value) {
-    return programme.value.parts.reduce((sum, part) => sum + practice.generateTasks(part.category, part.filters).length, 0)
+    return programme.value.parts.reduce(
+      (sum, part) => sum + practice.generateTasks(part.category, { ...part.filters, answer: programmeAnswer.value }).length,
+      0,
+    )
   }
   if (category.value && filters.value) return practice.generateTasks(category.value, filters.value).length
   if (mix.value && allFilters.value) return practice.generateMixTasks(mix.value, allFilters.value).length
@@ -48,6 +53,7 @@ async function load() {
   mix.value = null
   if (programme.value) {
     programmeSelection.value = await practice.loadProgrammeSelection()
+    programmeAnswer.value = await practice.loadProgrammeAnswer()
   } else if (category.value) {
     filters.value = await practice.loadFilters(category.value)
   } else {
@@ -62,7 +68,7 @@ watch(() => route.fullPath, load)
 
 async function start() {
   if (taskCount.value === 0) return
-  if (programme.value) await practice.startProgramme(programme.value, programmeSelection.value)
+  if (programme.value) await practice.startProgramme(programme.value, programmeSelection.value, programmeAnswer.value)
   else if (category.value && filters.value) await practice.start(category.value, filters.value)
   else if (mix.value) await practice.startMix(mix.value)
 }
@@ -106,7 +112,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="setup-filters">
         <RouterLink to="/" class="back">‹ Übersicht</RouterLink>
         <h2>{{ title }}</h2>
-        <ProgrammePanel v-if="programme" v-model:selection="programmeSelection" :programme="programme" />
+        <ProgrammePanel
+          v-if="programme"
+          v-model:selection="programmeSelection"
+          v-model:answer="programmeAnswer"
+          :programme="programme"
+        />
         <p v-else-if="route.params.id" class="count empty">Dieses Programm gibt es nicht (mehr).</p>
         <FilterPanel
           v-else-if="category && filters"
@@ -150,8 +161,24 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           @play="practice.play"
           @stop="practice.stopSound()"
         />
-        <PromptView v-else :prompt="snapshot.prompt" :status="status" :playing="practice.playing" @listen="practice.listen()" />
+        <PromptView
+          v-else
+          :prompt="snapshot.prompt"
+          :status="status"
+          :playing="practice.playing"
+          :hide-names="snapshot.question !== null"
+          @listen="practice.listen()"
+        />
       </div>
+
+      <AnswerPad
+        v-if="snapshot.question && snapshot.phase !== 'result' && snapshot.phase !== 'paused'"
+        class="answers"
+        :question="snapshot.question"
+        :errors="snapshot.errors"
+        :disabled="snapshot.phase !== 'running'"
+        @answer="practice.answer"
+      />
 
       <!-- Outside the result panel and centred above the keys: never covered, and within reach of either hand. -->
       <div v-if="snapshot.phase === 'result'" class="continue">
@@ -159,7 +186,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <span class="hint">oder beliebige Taste am Piano</span>
       </div>
 
-      <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase === 'running'" class="progress" aria-label="Fortschritt">
+      <div v-if="snapshot.progress && snapshot.progress.total > 1 && snapshot.phase === 'running' && !snapshot.question" class="progress" aria-label="Fortschritt">
         <span
           v-for="i in snapshot.progress.total"
           :key="i"
@@ -169,8 +196,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </div>
 
 
+      <!-- Naming needs no keyboard; on the result page it shows the solution. -->
       <PianoKeyboard
-        v-if="settings.showKeyboard || snapshot.phase === 'result'"
+        v-if="(settings.showKeyboard && !snapshot.question) || snapshot.phase === 'result'"
         class="keys"
         :pressed="midi.held"
         :marks="keyMarks"
@@ -292,7 +320,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   font-size: 2rem;
   color: var(--muted);
 }
-.keys {
+.keys,
+.answers {
   flex-shrink: 0;
 }
 .progress {

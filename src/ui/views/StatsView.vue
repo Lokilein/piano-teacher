@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { type Category, CATEGORIES } from '@/exercises'
+import { type AnswerMode, type Category, CATEGORIES, isNamingTaskId } from '@/exercises'
 import {
   analyzeCategory,
   categoryOverview,
@@ -27,13 +27,25 @@ import ChangeChart from '../components/stats/ChangeChart.vue'
 import KeyHeatmap from '../components/stats/KeyHeatmap.vue'
 import TaskTable from '../components/stats/TaskTable.vue'
 import EarTable from '../components/stats/EarTable.vue'
+import ChoiceChips from '../components/ChoiceChips.vue'
 
 const RANKING_SIZE = 5
 const settingsStore = useSettingsStore()
 const { settings } = settingsStore
 
-const attempts = ref<AttemptRecord[] | null>(null)
-onMounted(async () => (attempts.value = await storage.attempts.all()))
+const stored = ref<AttemptRecord[] | null>(null)
+onMounted(async () => (stored.value = await storage.attempts.all()))
+
+/** Named and played tasks are different skills, so they are evaluated apart. */
+const answerMode = ref<AnswerMode>('play')
+const hasNamed = computed(() => (stored.value ?? []).some((a) => isNamingTaskId(a.taskId)))
+const answerOptions: { value: AnswerMode; label: string }[] = [
+  { value: 'play', label: 'Am Klavier' },
+  { value: 'name', label: 'Benannt' },
+]
+const attempts = computed(() =>
+  stored.value === null ? null : stored.value.filter((a) => isNamingTaskId(a.taskId) === (answerMode.value === 'name')),
+)
 
 const category = ref<Category>('notes')
 const day = ref<string>(localDay(new Date()))
@@ -49,7 +61,10 @@ const today = localDay(new Date())
 const days = computed(() => [today, ...practiceDays(ofCategoryAll.value).reverse().filter((d) => d !== today)])
 
 // Choose the most practised category first.
-watch(attempts, (list) => {
+watch(stored, (all) => {
+  // Someone who has only named so far sees that right away.
+  if (all && all.length > 0 && all.every((a) => isNamingTaskId(a.taskId))) answerMode.value = 'name'
+  const list = attempts.value
   const counts = CATEGORIES.map((c) => (list ?? []).filter((a) => a.category === c).length)
   if (Math.max(...counts) > 0) category.value = CATEGORIES[counts.indexOf(Math.max(...counts))]
 })
@@ -82,8 +97,8 @@ const dayLabel = computed(() => formatDay(day.value))
 
 <template>
   <div class="stats">
-    <p v-if="attempts === null">Lade …</p>
-    <div v-else-if="attempts.length === 0" class="empty">
+    <p v-if="stored === null">Lade …</p>
+    <div v-else-if="stored.length === 0" class="empty">
       <h2>Auswertung</h2>
       <p>Noch keine Daten. Übe eine Runde, dann siehst du hier deine Zeiten.</p>
       <RouterLink to="/" class="button">Zum Üben</RouterLink>
@@ -92,6 +107,7 @@ const dayLabel = computed(() => formatDay(day.value))
     <template v-else>
       <div class="filter-row">
         <h2>Auswertung</h2>
+        <ChoiceChips v-if="hasNamed" v-model="answerMode" :options="answerOptions" aria-label="Antwort" />
         <label>
           Übungstag
           <select v-model="day">

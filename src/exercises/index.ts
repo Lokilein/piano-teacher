@@ -1,4 +1,6 @@
 import type { Category, Exercise, Task } from './types'
+import type { ExerciseFilters } from './filters'
+import { generateTasks } from './naming'
 import { notesExercise } from './notes/notesExercise'
 import { scalesExercise } from './scales/scalesExercise'
 import { chordsExercise } from './chords/chordsExercise'
@@ -21,6 +23,12 @@ const EXERCISES: Record<Category, Exercise<any>> = {
 export function exerciseFor<T extends Task>(category: Category): Exercise<T> {
   return EXERCISES[category] as Exercise<T>
 }
+
+/** All tasks of a category for these filters, played or named. */
+export function tasksFor(category: Category, filters: ExerciseFilters): Task[] {
+  return generateTasks(exerciseFor(category), filters)
+}
 export * from './taskIds'
+export * from './naming'
 export * from './programmes'
 export * from './sightReading'

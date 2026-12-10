@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput, solutionKeys } from '@/exercises'
+import { BASE_FILTERS, exerciseFor, notesExercise, type NoteInput, solutionKeys, tasksFor } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { midiOf } from '@/theory'
 import { PracticeSession, RELEASE_WAIT_MS, RESULT_INPUT_DELAY_MS, SUCCESS_FEEDBACK_MS } from './practiceSession'
@@ -335,5 +335,61 @@ describe('PracticeSession – ear training', () => {
     const { session, target, press } = setup()
     press(target() + 1)
     expect(session.snapshot.listenAgain).toBe(0)
+  })
+})
+
+describe('PracticeSession – naming without the piano', () => {
+  function namingSetup() {
+    let now = 1000
+    const recorded: AttemptRecord[] = []
+    const tasks = tasksFor('notes', {
+      ...BASE_FILTERS,
+      answer: 'name',
+      keys: { kind: 'single', keyId: 'G:major' },
+      clef: 'treble',
+      range: { kind: 'keys', low: 66, high: 67 },
+    })
+    const session = new PracticeSession({
+      tasks,
+      exerciseFor: (task) => exerciseFor(task.category),
+      selection: 'random',
+      history: [],
+      record: (a) => void recorded.push(a),
+      now: () => now,
+      schedule: () => undefined,
+      random: Math.random,
+      showResult: true,
+    })
+    const expected = () => {
+      const question = session.snapshot.question
+      if (question?.kind !== 'note') throw new Error('expected a note question')
+      return question.expected
+    }
+    return { session, recorded, expected, advance: (ms: number) => (now += ms) }
+  }
+
+  it('asks the name and measures the time until the right answer', () => {
+    const { session, recorded, expected, advance } = namingSetup()
+    expect(session.snapshot.task.id.startsWith('name:note:')).toBe(true)
+    advance(800)
+    session.answer({ kind: 'note', pitchClass: { letter: 'C', accidental: 0 } })
+    expect(session.snapshot).toMatchObject({ errors: 1, showingError: true, phase: 'running' })
+    advance(400)
+    session.answer({ kind: 'note', pitchClass: expected() })
+    expect(session.snapshot.phase).toBe('result')
+    expect(recorded[0]).toMatchObject({ timeMs: 1200, errors: 1, gaveUp: false })
+  })
+
+  it('ignores piano keys while naming, but a key still continues on the result page', () => {
+    const { session, recorded, expected, advance } = namingSetup()
+    session.handleInput({ type: 'on', midi: 60, time: 1000, held: new Set([60]) })
+    expect(session.snapshot.errors).toBe(0)
+    session.answer({ kind: 'note', pitchClass: expected() })
+    advance(RESULT_INPUT_DELAY_MS)
+    const first = session.snapshot.task.id
+    session.handleInput({ type: 'on', midi: 60, time: 1000 + RESULT_INPUT_DELAY_MS, held: new Set([60]) })
+    expect(session.snapshot.phase).toBe('running')
+    expect(session.snapshot.task.id).not.toBe(first)
+    expect(recorded).toHaveLength(1)
   })
 })

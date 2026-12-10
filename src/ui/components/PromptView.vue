@@ -21,7 +21,11 @@ const HINT_ROLES: Record<Category, Record<'start' | 'lowest' | 'reference', stri
   intervals: { start: 'Startton', lowest: 'Tiefster Ton', reference: 'Bezugston' },
 }
 
-const props = withDefaults(defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean }>(), { playing: false })
+const props = withDefaults(
+  /** `hideNames`: when the task is to name the notes, the names must not be shown. */
+  defineProps<{ prompt: Prompt; status: StaffStatus; playing?: boolean; hideNames?: boolean }>(),
+  { playing: false, hideNames: false },
+)
 defineEmits<{ listen: [] }>()
 const { settings } = useSettingsStore()
 
@@ -29,7 +33,7 @@ const staffNotes = computed(() => {
   if (props.prompt.kind !== 'staff') return []
   return props.prompt.chords.map((pitches) => ({
     pitches,
-    label: settings.showNoteNames ? pitches.map((p) => pitchClassName(p, settings.naming)).join(' ') : undefined,
+    label: settings.showNoteNames && !props.hideNames ? pitches.map((p) => pitchClassName(p, settings.naming)).join(' ') : undefined,
   }))
 })
 

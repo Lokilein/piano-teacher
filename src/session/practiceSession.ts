@@ -1,13 +1,16 @@
 import {
+  type Answer,
   type Evaluator,
   type Exercise,
   type NoteInput,
   type Progress,
   type Prompt,
+  type Question,
   type Random,
   type SelectionMode,
   type Solution,
   type Task,
+  isCorrectAnswer,
   solutionKeys,
 } from '@/exercises'
 import { type TimedNote, transposeOctaves } from '@/theory'
@@ -54,6 +57,8 @@ export interface SessionSnapshot {
   phase: SessionPhase
   task: Task
   prompt: Prompt
+  /** Set when the task is named by tapping instead of played. */
+  question: Question | null
   /** Wrong presses for the current task; the clock keeps running. */
   errors: number
   /** True right after a wrong press until the next press. */
@@ -138,7 +143,8 @@ export class PracticeSession {
       if (input.held.size === 0) this.showPendingResult()
       return
     }
-    if (this.state.phase !== 'running') return
+    // Named tasks are answered by tapping; keys only continue on the result page.
+    if (this.state.phase !== 'running' || this.state.question) return
     this.record(input)
     const verdict = this.evaluator.handle(input)
     const progress = this.evaluator.progress?.() ?? null
@@ -153,6 +159,18 @@ export class PracticeSession {
     } else if (input.type === 'on') {
       this.update({ showingError: false, progress })
     }
+  }
+
+  /** Naming: a tapped answer. Wrong answers count as errors; the clock keeps running. */
+  answer(answer: Answer): void {
+    const { question, phase } = this.state
+    if (!question || phase !== 'running') return
+    if (!isCorrectAnswer(question, answer)) {
+      const listenAgain = this.state.listenAgain + (this.isEar ? 1 : 0)
+      this.update({ errors: this.state.errors + 1, showingError: true, listenAgain })
+      return
+    }
+    this.succeed(Math.max(0, this.deps.now() - this.shownAt - this.pausedTotal), [], new Set())
   }
 
   pause(): void {
@@ -281,6 +299,7 @@ export class PracticeSession {
       phase: 'running',
       task,
       prompt,
+      question: task.naming ? exercise.question(task, prompt) : null,
       errors: 0,
       showingError: false,
       result: null,

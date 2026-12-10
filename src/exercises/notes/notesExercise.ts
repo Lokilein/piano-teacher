@@ -106,7 +106,16 @@ export const notesExercise: Exercise<NoteTask> = {
     const pitch = pitchForMidi(60 + chroma(task.pitchClass), task.pitchClass)
     return { label: { kind: 'note', pitch, anyOctave: true }, chords: [[pitch]], key: C_MAJOR }
   },
+
+  question(task, prompt) {
+    // A heard note has no spelling, so by ear Fis and Ges are both right.
+    if (task.kind === 'ear') return { kind: 'note', expected: pitchClassOf(listenedSteps(prompt)[0][0]), enharmonic: true }
+    return { kind: 'note', expected: pitchClassOf(task.kind === 'staff' ? task.pitch : task.pitchClass), enharmonic: false }
+  },
 }
+
+/** Only letter and accidental: the octave is not asked when naming. */
+const pitchClassOf = (p: PitchClass): PitchClass => ({ letter: p.letter, accidental: p.accidental })
 
 /** On the staff only the exact key counts, by name any octave; by ear as chosen. */
 function keyMatcher(task: NoteTask, prompt: Prompt): (midi: number) => boolean {

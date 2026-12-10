@@ -25,6 +25,8 @@ export type ClefFilter = Clef | 'both'
 export type PromptFilter = 'staff' | 'name' | 'both' | 'ear'
 /** Ear training: must the answer be in the octave that was played? */
 export type EarOctave = 'any' | 'exact'
+/** "play": on the piano (or screen keyboard); "name": without the piano, by tapping the name. */
+export type AnswerMode = 'play' | 'name'
 /** "weighted" = weighted random: slow tasks come more often, fast ones less, but never never. */
 export type SelectionMode = 'random' | 'problems' | 'weighted'
 export type DirectionFilter = Direction | 'both'
@@ -37,6 +39,7 @@ export type DegreePromptFilter = 'off' | 'also' | 'only'
  * stored filters are merged with the defaults, so new fields need no migration.
  */
 export interface ExerciseFilters {
+  answer: AnswerMode
   keys: KeyFilter
   clef: ClefFilter
   range: RangeFilter
@@ -71,6 +74,7 @@ export interface ExerciseFilters {
 }
 
 export const BASE_FILTERS: ExerciseFilters = {
+  answer: 'play',
   keys: { kind: 'maxAccidentals', max: 2 },
   clef: 'both',
   range: { kind: 'ledger', ledgerLines: 2 },

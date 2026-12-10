@@ -1,14 +1,17 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
+  type Answer,
   type Category,
   type ExerciseFilters,
+  type AnswerMode,
   type Programme,
   type Prompt,
   type SelectionMode,
   type Task,
   CATEGORIES,
   exerciseFor,
+  tasksFor,
 } from '@/exercises'
 import type { AttemptRecord } from '@/storage'
 import { PracticeSession, type SessionPhase, type SessionSnapshot, atLoudness, solutionPerformance } from '@/session'
@@ -28,6 +31,7 @@ export const DEFAULT_MIX: MixSettings = { categories: [...CATEGORIES], selection
 
 const settingsKey = (mode: PracticeMode) => `filters:${mode}`
 const PROGRAMME_SELECTION_KEY = 'programme-selection'
+const PROGRAMME_ANSWER_KEY = 'programme-answer'
 
 /** Silence between my own answer and the solution, so the two are heard as separate. */
 const ANSWER_PAUSE_MS = 700
@@ -71,7 +75,7 @@ export const usePracticeStore = defineStore('practice', () => {
   }
 
   function generateTasks(category: Category, filters: ExerciseFilters): Task[] {
-    return exerciseFor(category).generate(filters)
+    return tasksFor(category, filters)
   }
 
   function generateMixTasks(mix: MixSettings, filtersByCategory: Record<Category, ExerciseFilters>): Task[] {
@@ -92,10 +96,15 @@ export const usePracticeStore = defineStore('practice', () => {
     return (await storage.settings.get<SelectionMode>(PROGRAMME_SELECTION_KEY)) ?? 'random'
   }
 
-  /** A programme brings its own filters; only how tasks are chosen is up to me. */
-  async function startProgramme(programme: Programme, selection: SelectionMode) {
+  async function loadProgrammeAnswer(): Promise<AnswerMode> {
+    return (await storage.settings.get<AnswerMode>(PROGRAMME_ANSWER_KEY)) ?? 'play'
+  }
+
+  /** A programme brings its own filters; only how tasks are chosen and answered is up to me. */
+  async function startProgramme(programme: Programme, selection: SelectionMode, answer: AnswerMode = 'play') {
     await storage.settings.put(PROGRAMME_SELECTION_KEY, selection)
-    const tasks = programme.parts.flatMap((part) => generateTasks(part.category, { ...part.filters, selection }))
+    await storage.settings.put(PROGRAMME_ANSWER_KEY, answer)
+    const tasks = programme.parts.flatMap((part) => generateTasks(part.category, { ...part.filters, selection, answer }))
     await run(tasks, selection, [...new Set(programme.parts.map((part) => part.category))])
   }
 
@@ -219,6 +228,7 @@ export const usePracticeStore = defineStore('practice', () => {
     start,
     startMix,
     loadProgrammeSelection,
+    loadProgrammeAnswer,
     startProgramme,
     adoptFilters,
     stop,
@@ -226,6 +236,7 @@ export const usePracticeStore = defineStore('practice', () => {
     resume: () => session?.resume(),
     skipInvalid: () => session?.skipInvalid(),
     giveUp: () => session?.giveUp(),
+    answer: (answer: Answer) => session?.answer(answer),
     continueAfterSolution: () => session?.continue(),
     playing,
     play,

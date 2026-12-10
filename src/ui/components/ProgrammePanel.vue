@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import type { Programme, ProgrammePart, SelectionMode } from '@/exercises'
+import type { AnswerMode, Programme, ProgrammePart, SelectionMode } from '@/exercises'
 import { CATEGORY_LABELS } from '../categories'
-import { PROMPT_LABELS, SELECTION_LABELS, keysSummary } from '../filterSummary'
+import { ANSWER_LABELS, PROMPT_LABELS, SELECTION_LABELS, keysSummary } from '../filterSummary'
 import { programmeDescription } from '../programmeText'
 import { usePracticeStore } from '../stores/practice'
 import { useSettingsStore } from '../stores/settings'
@@ -10,6 +10,8 @@ import ChoiceChips from './ChoiceChips.vue'
 
 const props = defineProps<{ programme: Programme }>()
 const selection = defineModel<SelectionMode>('selection', { required: true })
+const answer = defineModel<AnswerMode>('answer', { required: true })
+const answerOptions = (Object.keys(ANSWER_LABELS) as AnswerMode[]).map((value) => ({ value, label: ANSWER_LABELS[value] }))
 const { settings } = useSettingsStore()
 const practice = usePracticeStore()
 const router = useRouter()
@@ -17,7 +19,9 @@ const router = useRouter()
 const selectionOptions = (Object.keys(SELECTION_LABELS) as SelectionMode[]).map((value) => ({ value, label: SELECTION_LABELS[value] }))
 
 function partSummary(part: ProgrammePart): string {
-  return `${PROMPT_LABELS[part.category][part.filters.prompt]} · ${keysSummary(part.filters, settings.naming)}`
+  // Naming always shows the notes (or plays them); a name alone would be the answer.
+  const prompt = answer.value === 'name' && part.filters.prompt !== 'ear' ? 'staff' : part.filters.prompt
+  return `${PROMPT_LABELS[part.category][prompt]} · ${keysSummary(part.filters, settings.naming)}`
 }
 
 /** Opens the full filters of this category, starting from the programme's choice. */
@@ -40,6 +44,9 @@ async function customise(part: ProgrammePart) {
         <button type="button" class="link" @click="customise(part)">Anpassen</button>
       </li>
     </ul>
+    <h3>Antwort</h3>
+    <ChoiceChips v-model="answer" :options="answerOptions" />
+    <p class="hint">Ohne Klavier benennst du, was du siehst oder hörst, statt es zu spielen.</p>
     <h3>Auswahl</h3>
     <ChoiceChips v-model="selection" :options="selectionOptions" />
     <p class="hint">

@@ -90,6 +90,15 @@ export const scalesExercise: Exercise<ScaleTask> = {
       key: task.key,
     }
   },
+
+  /**
+   * By its key signature (plus "Dur"/"Moll") the key's tonic is named; a heard
+   * scale is named major or minor.
+   */
+  question(task) {
+    if (task.promptKinds.includes('ear')) return { kind: 'mode', expected: task.key.mode }
+    return { kind: 'key', expected: { letter: task.key.tonic.letter, accidental: task.key.tonic.accidental }, mode: task.key.mode }
+  },
 }
 
 /** Octaves in which the whole scale fits the range of a selected clef. */

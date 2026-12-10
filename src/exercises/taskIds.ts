@@ -22,6 +22,7 @@ import {
 } from '@/theory'
 import type { PlayMode } from './filters'
 import { EAR_PREFIX, isEarTaskId } from './types'
+import { isNamingTaskId, withoutNamingPrefix } from './naming'
 
 /**
  * What a stored task ID stands for. The statistics only keep IDs, so they are
@@ -32,6 +33,8 @@ export type TaskDescription = TaskKind & {
   ear?: boolean
   /** Ear training, notes: the tonic was played first. */
   reference?: boolean
+  /** Named without the piano instead of played. */
+  named?: boolean
 }
 
 type TaskKind =
@@ -59,6 +62,10 @@ type TaskKind =
 
 /** Null for IDs of an unknown format, e.g. from a later app version in an imported backup. */
 export function parseTaskId(id: string): TaskDescription | null {
+  if (isNamingTaskId(id)) {
+    const task = parseTaskId(withoutNamingPrefix(id))
+    return task && { ...task, named: true }
+  }
   try {
     if (!isEarTaskId(id)) return parse(id.split(':'))
     const parts = id.slice(EAR_PREFIX.length).split(':')

@@ -5,6 +5,7 @@ import {
   type Pitch,
   type PitchClass,
   HIGHEST_PIANO_KEY,
+  INTERVAL_NAMES,
   LOWEST_PIANO_KEY,
   chroma,
   intervalSemitones,
@@ -33,6 +34,7 @@ import {
 import { type ReferenceRule, anyOctaveOf, exactKey, chordEvaluator, sequenceEvaluator } from '../evaluators'
 import { type Evaluator, type Exercise, type Prompt, type Solution, type Task, EAR_PREFIX, pickRandom } from '../types'
 import { listenHint, listenPrompt, listenedSteps } from '../listening'
+import { distinct } from '../naming'
 
 /**
  * Start note + interval + direction. Melodic: start note first, then the second.
@@ -161,6 +163,14 @@ export const intervalsExercise: Exercise<IntervalTask> = {
       clef: task.kind === 'staff' ? task.clef : undefined,
       key: prompt.kind === 'staff' || prompt.kind === 'listen' ? prompt.key : parseKeyId(task.keyIds[0]),
     }
+  },
+
+  question(task) {
+    return { kind: 'interval', expected: task.interval, options: task.naming?.intervals ?? [...INTERVAL_NAMES] }
+  },
+
+  answerOptions(tasks) {
+    return { intervals: distinct(tasks.map((t) => t.interval), INTERVAL_NAMES) }
   },
 }
 

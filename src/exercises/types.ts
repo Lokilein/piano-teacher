@@ -13,6 +13,7 @@ import {
   midiOf,
 } from '@/theory'
 import type { ExerciseFilters } from './filters'
+import type { AnswerOptions, Question } from './naming'
 
 export type Category = 'notes' | 'scales' | 'chords' | 'intervals'
 export const CATEGORIES: readonly Category[] = ['notes', 'scales', 'chords', 'intervals']
@@ -24,6 +25,8 @@ export const CATEGORIES: readonly Category[] = ['notes', 'scales', 'chords', 'in
 export interface Task {
   id: string
   category: Category
+  /** Set when the task is named instead of played: the answer buttons to offer. */
+  naming?: AnswerOptions
 }
 
 /** What the user sees. The UI renders it, applying the chosen naming system. */
@@ -119,6 +122,10 @@ export interface Exercise<T extends Task = Task> {
   present(task: T, random: Random): Prompt
   createEvaluator(task: T, prompt: Prompt): Evaluator
   solution(task: T, prompt: Prompt): Solution
+  /** Naming without the piano: what is asked and expected for this presentation. */
+  question(task: T, prompt: Prompt): Question
+  /** Naming: the buttons to offer for a whole set of tasks. */
+  answerOptions?(tasks: readonly T[], filters: ExerciseFilters): AnswerOptions
 }
 
 export function pickRandom<T>(items: readonly T[], random: Random): T {

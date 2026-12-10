@@ -45,6 +45,13 @@ describe('problem cases', () => {
     expect(stats.get('slow')!.reasons).toEqual(['slow'])
   })
 
+  it('compares named tasks only with named tasks', () => {
+    // Naming is slower here than playing, but within the named tasks none stands out.
+    const named = ['name:a', 'name:b', 'name:c'].flatMap((id) => repeat(id, [4000, 4000, 4000]))
+    const stats = analyzeCategory([...fastTasks, ...named], [])
+    expect(stats.get('name:a')!.reasons).toEqual([])
+  })
+
   it('only uses the last attempts so old beginner times fade out', () => {
     const history = [...fastTasks, ...repeat('improved', [9000, 9000, 9000, 1000, 1000, 1000])]
     const stats = analyzeCategory(history, [], { window: 3, minAttempts: 3, errorWindow: 3, slowPercentile: 0.7 })
