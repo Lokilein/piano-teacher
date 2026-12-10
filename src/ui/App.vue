@@ -28,6 +28,7 @@ const midiLabel = computed(() => {
       <h1><RouterLink to="/">Klavier-Trainer</RouterLink></h1>
       <nav>
         <RouterLink to="/">Üben</RouterLink>
+        <RouterLink to="/free-play">Freies Spiel</RouterLink>
         <RouterLink to="/stats">Auswertung</RouterLink>
         <RouterLink to="/reference">Nachschlagen</RouterLink>
         <RouterLink to="/settings">Einstellungen</RouterLink>

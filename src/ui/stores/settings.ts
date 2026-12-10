@@ -30,6 +30,9 @@ export interface AppSettings {
    * and a piano that is a USB audio device gets the click over the same cable.
    */
   metronomeClick: boolean
+  /** Free play: the key used to spell the notes, and whether their names are shown. */
+  freePlayKeyId: string
+  freePlayNoteNames: boolean
 }
 
 const DEFAULTS: AppSettings = {
@@ -45,6 +48,8 @@ const DEFAULTS: AppSettings = {
   volume: 100,
   answerVolume: 100,
   metronomeClick: false,
+  freePlayKeyId: 'C:major',
+  freePlayNoteNames: true,
 }
 
 const STORAGE_KEY = 'app'

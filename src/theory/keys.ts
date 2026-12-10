@@ -129,3 +129,13 @@ export function scalePitchesOnPiano(scale: readonly PitchClass[]): Pitch[] {
   }
   return pitches
 }
+
+/**
+ * The accidental to print before a note in the given key, or null if the key
+ * signature already says it. Every note is judged on its own, without the
+ * measure rule, for a running line of notes without bar lines.
+ */
+export function printedAccidental(pitch: Pitch, key: Key): Accidental | null {
+  const signature = scalePitchClasses(key).find((pc) => pc.letter === pitch.letter)!.accidental
+  return pitch.accidental === signature ? null : pitch.accidental
+}

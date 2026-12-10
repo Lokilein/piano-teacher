@@ -61,3 +61,12 @@ export async function playChord(page: Page, keys: number[]) {
   for (const midi of keys) await pressKey(page, midi)
   for (const midi of keys) await releaseKey(page, midi)
 }
+
+/** A chord struck at once: all note-ons in one go, as timing between separate calls varies under load. */
+export async function strikeChord(page: Page, keys: number[]) {
+  await page.evaluate((list) => {
+    const w = window as unknown as PianoWindow
+    for (const midi of list) w.pianoSend([0x90, midi, 64])
+  }, keys)
+  for (const midi of keys) await releaseKey(page, midi)
+}

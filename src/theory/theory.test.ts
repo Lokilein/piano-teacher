@@ -17,6 +17,7 @@ import {
   scalePitchClasses,
   signatureFifths,
   spellInKey,
+  printedAccidental,
 } from './index'
 
 const scale = (id: string) => scalePitchClasses(parseKeyId(id)).map(pitchClassId).join(' ')
@@ -141,5 +142,16 @@ describe('staff', () => {
     expect(isInRange(parsePitch('C2'), 'bass', range)).toBe(true)
     expect(isInRange(parsePitch('C7'), 'treble', range)).toBe(true)
     expect(isInRange(parsePitch('C7'), 'bass', range)).toBe(false)
+  })
+})
+
+describe('printedAccidental', () => {
+  it('prints only what the key signature does not say', () => {
+    const d = parseKeyId('D:major')
+    expect(printedAccidental(parsePitch('F#4'), d)).toBeNull()
+    expect(printedAccidental(parsePitch('F4'), d)).toBe(0)
+    expect(printedAccidental(parsePitch('G#4'), d)).toBe(1)
+    expect(printedAccidental(parsePitch('Bb3'), parseKeyId('C:major'))).toBe(-1)
+    expect(printedAccidental(parsePitch('Bb3'), parseKeyId('D:minor'))).toBeNull()
   })
 })
